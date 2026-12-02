@@ -26,9 +26,20 @@ public abstract class MixinGuiMobSpawnerPreview extends GuiNPCInterface implemen
         addLabel(new GuiLabel(90, "cnpcplus.clone.copyRiders", guiLeft + 171, guiTop + 57));
         addButton(new GuiButtonNop(this, 90, guiLeft + 171, guiTop + 73, 80, 20, new String[]{"gui.no", "gui.yes"},
                 top.cnpcplus.clone.CloneMounts.copyRiders(player.getMainHandItem()) ? 1 : 0));
+        addButton(new GuiButtonNop(this, 91, guiLeft + 171, guiTop + 124, 80, 20, "cnpcplus.clone.copyAndEdit"));
+        getButton(91).setEnabled(showingClones != 1 && !top.cnpcplus.clone.client.CloneEditorClient.isPending(this));
     }
     @Inject(method = "buttonEvent", at = @At("HEAD"), cancellable = true, require = 1)
     private void cnpcplus$copyOption(GuiButtonNop button, CallbackInfo ci) {
+        if (button.id == 91) {
+            ci.cancel();
+            String name = scroll == null ? null : scroll.getSelected();
+            if (showingClones != 1 && name != null) {
+                top.cnpcplus.clone.client.CloneEditorClient.begin(this, showingClones == 2, false, activeTab, name, null);
+                getButton(91).setEnabled(!top.cnpcplus.clone.client.CloneEditorClient.isPending(this));
+            }
+            return;
+        }
         if (button.id != 90) return;
         boolean enabled = button.getValue() == 1;
         player.getMainHandItem().getOrCreateTag().putBoolean(top.cnpcplus.clone.CloneMounts.COPY_RIDERS, enabled);
@@ -40,7 +51,7 @@ public abstract class MixinGuiMobSpawnerPreview extends GuiNPCInterface implemen
         if (cnpcplus$preview == null) return;
         if (hasSubGui()) { cnpcplus$preview.clear(); return; }
         cnpcplus$preview.select(showingClones, activeTab, showingClones == 1 || scroll == null ? null : scroll.getSelected());
-        cnpcplus$preview.render(this, g, guiLeft + 171, guiTop + 128, 80, 85);
+        cnpcplus$preview.render(this, g, guiLeft + 171, guiTop + 150, 80, 63);
     }
     @Inject(method = "save", at = @At("HEAD"), require = 1)
     private void cnpcplus$close(CallbackInfo ci) { if (cnpcplus$preview != null) cnpcplus$preview.clear(); }

@@ -44,6 +44,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class MixinGuiNpcMobSpawnerAddTab extends GuiNPCInterface {
 
     @Shadow private CompoundTag compound;
+    @Shadow private static boolean serverSide;
     @Unique private long cnpcplus$request;
     @Unique private boolean cnpcplus$copyFailed;
 
@@ -55,16 +56,26 @@ public abstract class MixinGuiNpcMobSpawnerAddTab extends GuiNPCInterface {
                 new String[]{"gui.no", "gui.yes"}, source.getBoolean("Riders") ? 1 : 0));
         getButton(90).setEnabled(source.hasUUID("UUID") && cnpcplus$request == 0);
         getButton(0).setEnabled(cnpcplus$request == 0 && !cnpcplus$copyFailed);
+        addButton(new GuiButtonNop(this, 91, guiLeft + 4, guiTop + 169, 162, 20, "cnpcplus.clone.copyAndEdit"));
+        getButton(91).setEnabled(cnpcplus$request == 0 && !cnpcplus$copyFailed
+                && !top.cnpcplus.clone.client.CloneEditorClient.isPending(this));
     }
 
     @Inject(method = "buttonEvent", at = @At("HEAD"), cancellable = true, require = 1)
     private void cnpcplus$toggleRiders(GuiButtonNop button, CallbackInfo ci) {
+        if (button.id == 91) {
+            ci.cancel();
+            if (cnpcplus$request != 0 || cnpcplus$copyFailed) return;
+            top.cnpcplus.clone.client.CloneEditorClient.begin(this, serverSide, true, tab, getTextField(0).getValue(), compound);
+            getButton(91).setEnabled(!top.cnpcplus.clone.client.CloneEditorClient.isPending(this));
+            return;
+        }
         if (button.id == 0 && (cnpcplus$request != 0 || cnpcplus$copyFailed)) { ci.cancel(); return; }
         if (button.id != 90) return;
         cnpcplus$request = System.nanoTime(); cnpcplus$copyFailed = false;
         boolean enabled = button.getValue() == 1;
         player.getMainHandItem().getOrCreateTag().putBoolean(CloneMounts.COPY_RIDERS, enabled);
-        getButton(0).setEnabled(false); getButton(90).setEnabled(false);
+        getButton(0).setEnabled(false); getButton(90).setEnabled(false); getButton(91).setEnabled(false);
         WandNpcPacket.setCopyRiders(enabled, cnpcplus$request);
         ci.cancel();
     }
@@ -82,7 +93,7 @@ public abstract class MixinGuiNpcMobSpawnerAddTab extends GuiNPCInterface {
         cnpcplus$request = 0;
         cnpcplus$copyFailed = !reply.contains("CNPCPlusClone");
         if (!cnpcplus$copyFailed) compound = reply.getCompound("CNPCPlusClone").copy();
-        getButton(0).setEnabled(!cnpcplus$copyFailed); getButton(90).setEnabled(true);
+        getButton(0).setEnabled(!cnpcplus$copyFailed); getButton(90).setEnabled(true); getButton(91).setEnabled(!cnpcplus$copyFailed);
     }
 
     @Override public void m_88315_(GuiGraphics g, int x, int y, float partial) {

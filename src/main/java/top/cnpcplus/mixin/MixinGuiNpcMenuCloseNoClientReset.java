@@ -1,5 +1,6 @@
 package top.cnpcplus.mixin;
 
+import net.minecraft.client.gui.components.AbstractWidget;
 import noppes.npcs.client.gui.util.GuiNpcMenu;
 import noppes.npcs.client.gui.roles.GuiNpcSpawner;
 import noppes.npcs.entity.EntityNPCInterface;
@@ -11,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import top.cnpcplus.clone.client.CloneEditorClient;
 
 /**
  * S4（High）：关界面时去掉客户端 npc.reset()。
@@ -26,6 +28,11 @@ public abstract class MixinGuiNpcMenuCloseNoClientReset {
 
     @Inject(method = "initGui", at = @At("TAIL"), require = 1)
     private void cnpcplus$fitSummonerMenu(int left, int top, int width, CallbackInfo ci) {
+        if (parent instanceof noppes.npcs.client.gui.util.GuiNPCInterface page
+                && CloneEditorClient.isEditing(page.npc)) {
+            // Native top tabs ignore AbstractWidget.active when handling clicks.
+            for (var button : topButtons) if (button.id == 66) ((AbstractWidget)button).visible = false;
+        }
         if (!(parent instanceof GuiNpcSpawner)) return;
         int total = 0;
         for (var button : topButtons) total += button.getWidth() + 1;
@@ -43,6 +50,11 @@ public abstract class MixinGuiNpcMenuCloseNoClientReset {
                 x += button.getWidth() + 1;
             }
         }
+    }
+
+    @Inject(method = "close", at = @At("HEAD"), cancellable = true, require = 1)
+    private void cnpcplus$closeBackup(CallbackInfo ci) {
+        if (CloneEditorClient.close((net.minecraft.client.gui.screens.Screen)parent)) ci.cancel();
     }
 
     @Redirect(method = "close", at = @At(value = "INVOKE",

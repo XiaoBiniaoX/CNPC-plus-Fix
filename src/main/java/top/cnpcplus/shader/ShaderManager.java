@@ -25,7 +25,7 @@ public final class ShaderManager {
                 "cnpcplus:post/ink_corrosion", "cnpcplus:post/history_ghost", "cnpcplus:post/sonar_scan",
                 "cnpcplus:post/digital_rain", "cnpcplus:post/chromatic_spiral", "cnpcplus:post/dream_fog",
                 "cnpcplus:post/neural_lattice", "cnpcplus:post/burning_dissolve", "cnpcplus:post/rain_lens",
-                "cnpcplus:post/wave_interference", "cnpcplus:post/warp_speed", "cnpcplus:post/abyssal_eye"}) {
+                 "cnpcplus:post/wave_interference", "cnpcplus:post/warp_speed", "cnpcplus:post/abyssal_eye", "cnpcplus:post/bard_range"}) {
             ResourceLocation key = new ResourceLocation(id);
             try (InputStream input = ShaderManager.class.getResourceAsStream("/assets/" + key.getNamespace() + "/cnpcplus/shaders/" + key.getPath() + ".json");
                  Reader reader = new InputStreamReader(Objects.requireNonNull(input, id), StandardCharsets.UTF_8)) {

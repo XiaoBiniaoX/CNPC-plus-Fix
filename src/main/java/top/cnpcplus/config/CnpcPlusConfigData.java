@@ -47,6 +47,8 @@ public class CnpcPlusConfigData {
         builder.pop();
 
         builder.push("吟游诗人");
+        builder.comment("吟游诗人魔杖可视范围：持NPC魔杖、复制魔杖或脚本魔杖时，以安全着色器显示30格内吟游诗人的触发/停止范围网格；编辑范围即时预览，默认开启。");
+        BardWandRange = builder.define("吟游诗人魔杖可视范围", true);
         builder.comment("吟游诗人音乐/唱片机音量倍数（默认1.0，0.0-1.0）");
         BardVolume = builder.defineInRange("BardVolume", 1.0, 0.0, 1.0);
         builder.comment("吟游诗人看门狗时长（秒，默认300=5分钟）：同一首歌超过该时长仍未结束则强制换曲");
@@ -73,6 +75,7 @@ public class CnpcPlusConfigData {
     public static ForgeConfigSpec.DoubleValue DialogOptionScale;
     public static ForgeConfigSpec.IntValue DialogOptionSpacing;
     public static ForgeConfigSpec.DoubleValue BardVolume;
+    public static ForgeConfigSpec.BooleanValue BardWandRange;
     public static ForgeConfigSpec.IntValue BardWatchdogSeconds;
 
     /*

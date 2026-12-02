@@ -31,14 +31,13 @@ public class MixinResistances {
 
     @Inject(method = "applyResistance", at = @At("HEAD"), remap = false, cancellable = true)
     private void cnpcplus$applyResistance(DamageSource source, float damage, CallbackInfoReturnable<Float> cir) {
-        var key = source.typeHolder().unwrapKey();
-        if (key.isEmpty() || !key.get().location().getNamespace().equals("minecraft")) return;
-        String type = key.get().location().getPath();
-        for (int i = 0; i < DamageResistanceTable.TYPES.length; i++) {
-            if (DamageResistanceTable.TYPES[i].equals(type)) {
-                cir.setReturnValue(Math.max(0, damage * (1 - DamageResistanceTable.values((Resistances)(Object)this)[i] / 100)));
-                return;
-            }
-        }
+        int index = DamageResistanceTable.index(source);
+        if (index >= 0) cir.setReturnValue(Math.max(0, damage * (1 - DamageResistanceTable.values((Resistances)(Object)this)[index] / 100)));
+    }
+
+    @Inject(method = "applyResistance", at = @At("RETURN"), remap = false, cancellable = true)
+    private void cnpcplus$nonNegativeDamage(DamageSource source, float damage, CallbackInfoReturnable<Float> cir) {
+        // Original CNPC fallback also accepts our expanded native multipliers.
+        if (cir.getReturnValue() < 0) cir.setReturnValue(0f);
     }
 }

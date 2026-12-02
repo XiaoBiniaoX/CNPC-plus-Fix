@@ -85,6 +85,7 @@ public class CnpcPlusConfigScreen extends Screen {
         addInt(tr("cnpcplus.config.client.main.dialogOptionX"), CnpcPlusConfigData.DialogOptionPosX);
         addInt(tr("cnpcplus.config.client.main.dialogOptionY"), CnpcPlusConfigData.DialogOptionPosY);
         addInt(tr("cnpcplus.config.client.main.dialogOptionSpacing"), CnpcPlusConfigData.DialogOptionSpacing);
+        addBool(tr("cnpcplus.config.client.main.bardWandRange"), CnpcPlusConfigData.BardWandRange);
         addDouble(tr("cnpcplus.config.client.main.bardVolume"), CnpcPlusConfigData.BardVolume);
         addInt(tr("cnpcplus.config.client.main.bardWatchdog"), CnpcPlusConfigData.BardWatchdogSeconds);
 

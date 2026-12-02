@@ -1,0 +1,18 @@
+{
+  "type": "POST",
+  "description": "Wand editor preview of the bard's native start and stop AABBs",
+  "shaderResource": "cnpcplus:shaders/post/bard_range.json",
+  "remote": false,
+  "defaultDuration": -1,
+  "priority": 1000000,
+  "uniforms": [
+    {"name":"WorldPosition","type":"vec3","default":[0,0,0],"min":-30000000,"max":30000000},
+    {"name":"StartHalfSize","type":"vec3","default":[2.3,1.9,2.3],"min":0,"max":10000},
+    {"name":"StopHalfSize","type":"vec3","default":[64.3,32.9,64.3],"min":0,"max":10000},
+    {"name":"ShowStop","type":"bool","default":true}
+  ],
+  "samplers": [
+    {"name":"DiffuseSampler","default":"minecraft:main"},
+    {"name":"DepthSampler","default":"minecraft:depth"}
+  ]
+}

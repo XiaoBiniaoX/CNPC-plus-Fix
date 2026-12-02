@@ -66,6 +66,7 @@ public class CnpcPlus {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,
                 top.cnpcplus.ai.PursuitLimit::filterTarget);
         top.cnpcplus.clone.ClonePreviewPacket.init();
+        top.cnpcplus.clone.CloneEditorPacket.init();
         // 241t：版本横幅 + 传送子系统日志（确认跑的是哪一版 jar；日志在 logs/latest.log 与 CNPC 日志）
         top.cnpcplus.transport.TransportLog.banner();
         LinkedPacketHandler.init();
