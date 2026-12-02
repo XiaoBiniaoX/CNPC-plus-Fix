@@ -87,10 +87,6 @@ public final class NpcHitboxStore {
 
     public static EntityDimensions apply(EntityNPCInterface npc, EntityDimensions nativeSize) {
         if (npc.display == null || npc.display.getHitboxState() == 1) return nativeSize;
-        EntityDimensions size = get(npc.display).dimensions(nativeSize, npc.display.getSize());
-        if (size != null && npc.level() != null && size.width / 2 > npc.level().getMaxEntityRadius()) {
-            npc.level().increaseMaxEntityRadius(size.width / 2);
-        }
-        return size;
+        return get(npc.display).dimensions(nativeSize, npc.display.getSize());
     }
 }

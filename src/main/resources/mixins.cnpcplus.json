@@ -72,6 +72,7 @@
     "MixinDataDisplayVisibilitySync",
     "MixinDataDisplayHitbox",
     "MixinEntityNPCHitboxDimensions",
+    "MixinEntityCustomNpcHitboxDimensions",
     "MixinEntityNPCHitboxPose",
     "MixinScriptContainerServerThread",
     "MixinJsr223ExecutorDiagnostic",
@@ -185,6 +186,8 @@
     "MixinEntityNPCSpawnDataExpand",
     "MixinEntityNPCResetVisibility",
     "MixinRoleTransporterUnlock",
+    "MixinRoleTransporterTrace",
+    "MixinTransportTeleportTrace",
     "MixinTransportFareGuard",
     "MixinTransportLocationFareSave",
     "MixinScriptTypes",
@@ -226,8 +229,6 @@
     "MixinClonePortableData",
     "MixinTransportLocationVisualNbt",
     "MixinTransportControllerLocationIndex",
-    "MixinRoleTransporterOwnership",
-    "MixinEntityNPCTransportDelete",
     "MixinTransportCategoryPanelNbt"
   ],
   "client": [
@@ -368,6 +369,7 @@
     "MixinPacketNpcUpdateRetry",
     "MixinGuiNpcMenuCloseNoClientReset",
     "MixinGuiNPCFactionInspection",
+    "MixinGuiFactionColorWheel",
     "MixinGuiNpcAdvancedCustomRoleJob",
     "MerchantScreenAccessor",
     "MerchantContainerAccessor",

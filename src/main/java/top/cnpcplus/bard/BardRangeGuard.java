@@ -36,7 +36,7 @@ public final class BardRangeGuard {
     /**
      * 判断当前正在播放的诗人音乐是否应该停止。
      *
-     * @return true 表示该停了；hasOffRange 没勾选时永远返回 false（保持原版语义：走远也不断歌）
+     * @return true 表示该停了；死亡/删除始终停止，距离停止遵循循环与hasOffRange设置。
      */
     public static boolean shouldStop(MusicController c) {
         if (c == null || c.playing == null) return false;
@@ -46,6 +46,9 @@ public final class BardRangeGuard {
 
         // 只处理吟游诗人职业；其他来源（对话音乐等）不受距离影响
         if (!(npc.job instanceof JobBard bard)) return false;
+
+        // Health can reach zero before CNPC's synchronized IsDead flag arrives.
+        if (npc.isDeadOrDying()) return true;
 
         // 诗人实体已经不在客户端世界里。这里必须区分两种成因，它们的期望行为完全相反：
         //
@@ -61,12 +64,11 @@ public final class BardRangeGuard {
         if (npc.isRemoved()) {
             Player p = Minecraft.getInstance().player;
             if (p == null) return true;
-            return p.distanceToSqr(npc.getX(), npc.getY(), npc.getZ()) <= DELETED_NEAR_SQR;
+            if (p.distanceToSqr(npc.getX(), npc.getY(), npc.getZ()) <= DELETED_NEAR_SQR) return true;
+        } else if (npc.isKilled()) {
+            // isKilled includes isRemoved, so unloaded living bards must use the branch above.
+            return true;
         }
-
-        // 诗人死了就停。死亡不同于被移除：CNPC 的 NPC 死后通常还会按 spawnCycle 复活，
-        // 实体仍在世界里，但这段时间不该继续放它的 BGM。
-        if (npc.isKilled()) return true;
 
         // 循环播放优先于停止距离：用户明确要求「开了循环就不要断歌」，
         // 即使勾了 hasOffRange 也保持当前这首继续循环，避免走出范围时出现 BGM 空窗。

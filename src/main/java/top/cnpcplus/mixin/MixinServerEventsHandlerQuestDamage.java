@@ -16,18 +16,18 @@ import top.cnpcplus.quest.QuestDamageLedger;
 
 @Mixin(value = ServerEventsHandler.class, remap = false)
 public abstract class MixinServerEventsHandlerQuestDamage {
-    @Inject(method = "invoke", at = @At("HEAD"), remap = false, require = 1)
+    @Inject(method = "invoke(Lnet/minecraftforge/event/entity/living/LivingDeathEvent;)V", at = @At("HEAD"), remap = false, require = 1)
     private void cnpcplus$beginDamageCredit(LivingDeathEvent event, CallbackInfo ci) {
         if (!event.getEntity().level().isClientSide) QuestDamageLedger.beginDeath(event.getEntity());
     }
 
-    @Redirect(method = "invoke", at = @At(value = "INVOKE", target = "Lnoppes/npcs/NoppesUtilServer;GetDamageSourcee(Lnet/minecraft/world/damagesource/DamageSource;)Lnet/minecraft/world/entity/Entity;"), remap = false, require = 1)
+    @Redirect(method = "invoke(Lnet/minecraftforge/event/entity/living/LivingDeathEvent;)V", at = @At(value = "INVOKE", target = "Lnoppes/npcs/NoppesUtilServer;GetDamageSourcee(Lnet/minecraft/world/damagesource/DamageSource;)Lnet/minecraft/world/entity/Entity;"), remap = false, require = 1)
     private Entity cnpcplus$useDamageShare(DamageSource source) {
         Entity credited = QuestDamageLedger.currentCreditedPlayer();
         return credited == null ? NoppesUtilServer.GetDamageSourcee(source) : credited;
     }
 
-    @Inject(method = "invoke", at = @At("RETURN"), remap = false, require = 1)
+    @Inject(method = "invoke(Lnet/minecraftforge/event/entity/living/LivingDeathEvent;)V", at = @At("RETURN"), remap = false, require = 1)
     private void cnpcplus$endDamageCredit(LivingDeathEvent event, CallbackInfo ci) {
         QuestDamageLedger.endDeath();
     }

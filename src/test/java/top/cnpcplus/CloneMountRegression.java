@@ -60,6 +60,17 @@ public final class CloneMountRegression {
         check(members.size() == 4 && members.get(1).getString("id").equals("minecraft:pig")
                 && members.get(2).getString("id").equals("minecraft:sheep") && members.get(3).getString("id").equals("minecraft:cow"), "multi-level member order/types lost");
         check(horse.getPassengers().equals(List.of(rider, other)) && rider.getPassengers().equals(List.of(upper)), "capture altered live mounts");
+        CompoundTag soloRider = CloneMounts.capture(rider, false), soloMount = CloneMounts.capture(horse, false);
+        check(CloneMounts.members(soloRider).size() == 1 && soloRider.getString("id").equals("minecraft:pig")
+                && CloneMounts.members(soloMount).size() == 1 && soloMount.getString("id").equals("minecraft:horse"), "disabled riders copied mount or passengers");
+        check(CloneMounts.capture(rider, true).equals(fromMount), "enabled riders changed capture semantics");
+        check(horse.getPassengers().equals(List.of(rider, other)) && rider.getPassengers().equals(List.of(upper)), "solo copy altered live mounts");
+        var tool = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK);
+        check(CloneMounts.copyRiders(tool), "legacy tool must copy riders");
+        tool.getOrCreateTag().putBoolean(CloneMounts.COPY_RIDERS, false);
+        check(!CloneMounts.copyRiders(tool), "disabled tool option lost");
+        tool.getOrCreateTag().putBoolean(CloneMounts.COPY_RIDERS, true);
+        check(CloneMounts.copyRiders(tool), "enabled tool option lost");
         fromRider.getList("Passengers", 10).getCompound(0).putString("Name", "edited");
         check(!CloneMounts.capture(horse).toString().contains("edited"), "snapshot aliases live source");
         rider.rejectSave = true;

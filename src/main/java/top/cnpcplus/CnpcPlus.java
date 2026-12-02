@@ -62,6 +62,7 @@ public class CnpcPlus {
                         top.cnpcplus.transport.network.PacketTransportImageChunk.clearPlayer(e.getEntity().getUUID()));
         top.cnpcplus.bossbar.BossBarPacket.init();
         top.cnpcplus.wand.network.WandNpcPacket.init();
+        top.cnpcplus.debug.DebugToolPacket.init();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,
                 top.cnpcplus.ai.PursuitLimit::filterTarget);
         top.cnpcplus.clone.ClonePreviewPacket.init();

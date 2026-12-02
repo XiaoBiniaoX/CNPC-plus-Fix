@@ -20,6 +20,8 @@ public class ClientRegistry {
     public static void onBuildContents(BuildCreativeModeTabContentsEvent event) {
         if (event.getTab() == CustomTabs.CNPCS.get()) {
             event.accept(() -> ModRegistry.QUEST_TRIGGER_ITEM.get());
+            event.accept(ModRegistry.QUEST_WAND);
+            event.accept(ModRegistry.FACTION_WAND);
         }
     }
 }

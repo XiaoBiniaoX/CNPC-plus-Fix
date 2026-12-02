@@ -90,9 +90,15 @@ public final class WandNetworkRegression {
         encode = WandNpcPacket.Snapshot.class.getDeclaredMethod("encode", FriendlyByteBuf.class);
         decode = WandNpcPacket.Snapshot.class.getDeclaredMethod("decode", FriendlyByteBuf.class);
         encode.setAccessible(true); decode.setAccessible(true);
-        for (boolean copying : new boolean[]{false, true}) for (boolean failed : new boolean[]{false, true}) {
+        for (boolean copying : new boolean[]{false, true}) for (boolean failed : new boolean[]{false, true}) for (boolean riders : new boolean[]{false, true}) {
             CompoundTag data = failed ? null : new CompoundTag();
-            if (data != null) { data.putString("Name", "我是NPC的名字"); data.putLong("Marker", 9876543210L); }
+            if (data != null) {
+                data.putString("Name", "我是NPC的名字"); data.putLong("Marker", 9876543210L);
+                data.putBoolean("CNPCPlusHasRiders", riders);
+                CompoundTag extensions = new CompoundTag(), visual = new CompoundTag();
+                visual.putString("Asset", "models/test.obj"); extensions.put("testaddon:model", visual);
+                data.put("CNPCPlusPreviewExtensions", extensions);
+            }
             var original = new WandNpcPacket.Snapshot(41, 1234567890123L, copying, data);
             FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
             try {
@@ -103,6 +109,18 @@ public final class WandNetworkRegression {
                     decoded.data().putString("Name", "副本");
                     check(data.getString("Name").equals("我是NPC的名字"), "codec returned shared mutable NBT");
                 }
+            } finally { buf.release(); }
+        }
+        Class<?> copyRiders = Class.forName("top.cnpcplus.wand.network.WandNpcPacket$CopyRiders");
+        var constructor = copyRiders.getDeclaredConstructor(boolean.class, long.class); constructor.setAccessible(true);
+        encode = copyRiders.getDeclaredMethod("encode", FriendlyByteBuf.class);
+        decode = copyRiders.getDeclaredMethod("decode", FriendlyByteBuf.class);
+        encode.setAccessible(true); decode.setAccessible(true);
+        for (boolean enabled : new boolean[]{false, true}) {
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                Object original = constructor.newInstance(enabled, 9001L); encode.invoke(original, buf);
+                check(original.equals(decode.invoke(null, buf)) && !buf.isReadable(), "copy riders option codec mismatch");
             } finally { buf.release(); }
         }
         for (boolean update : new boolean[]{false, true}) {

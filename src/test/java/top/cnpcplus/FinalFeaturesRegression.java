@@ -116,6 +116,13 @@ public final class FinalFeaturesRegression {
         CompoundTag cavalry = ClonePreviewData.decode(ClonePreviewData.read(root.resolve("clones").toFile(), root.toFile(), 1, "测试"));
         check(cavalry != null && cavalry.getString("Name").equals("骑兵") && cavalry.getList("Armor", 10).size() == 1, "mounted NPC preview or member external equipment lost");
         check(!cavalry.contains("Passengers") && !cavalry.contains("CNPCPlusInvId"), "preview leaked complete mount/store pointer");
+        check(cavalry.getBoolean("CNPCPlusHasRiders"), "mounted preview lost rider hint");
+        Files.writeString(file, "{id:'minecraft:horse',Name:'无NPC的坐骑',Passengers:[{id:'minecraft:pig'}]}");
+        CompoundTag mount = ClonePreviewData.decode(ClonePreviewData.read(root.resolve("clones").toFile(), root.toFile(), 1, "测试"));
+        check(mount.getBoolean("CNPCPlusPreviewUnavailable") && mount.getBoolean("CNPCPlusHasRiders"), "non-NPC rider hint lost");
+        Files.writeString(file, "{id:'customnpcs:customnpc',Name:'单人NPC'}");
+        CompoundTag solo = ClonePreviewData.decode(ClonePreviewData.read(root.resolve("clones").toFile(), root.toFile(), 1, "测试"));
+        check(!solo.getBoolean("CNPCPlusHasRiders") && !solo.getBoolean("CNPCPlusPreviewUnavailable"), "solo NPC incorrectly marked");
     }
     private static void metadata() throws Exception {
         ClassLoader loader = new ClassLoader(FinalFeaturesRegression.class.getClassLoader()) {

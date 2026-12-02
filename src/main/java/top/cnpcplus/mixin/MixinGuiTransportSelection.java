@@ -72,7 +72,6 @@ public abstract class MixinGuiTransportSelection extends GuiNPCInterface
     @Unique private int cnpcplus$dragStartOffset;
     @Unique private CompoundTag cnpcplus$fare = new CompoundTag();
     @Unique private List<ItemStack> cnpcplus$costs = List.of();
-    @Unique private boolean cnpcplus$fareReady;
     @Unique private boolean cnpcplus$paid;
     @Unique private boolean cnpcplus$canTravel;
 
@@ -154,7 +153,6 @@ public abstract class MixinGuiTransportSelection extends GuiNPCInterface
         this.cnpcplus$metaListener = () -> {
             var data = TransportClientCache.playerRoot();
             if (self.npc != null && data.contains("NpcId") && data.getInt("NpcId") == self.npc.getId()) {
-                this.cnpcplus$fareReady = true;
                 this.cnpcplus$fare = data.getCompound("CurrentMeta").getCompound(TransportFare.KEY);
                 this.cnpcplus$paid = this.cnpcplus$fare.getBoolean("Enabled");
                 this.cnpcplus$costs = this.cnpcplus$paid ? TransportFare.items(this.cnpcplus$fare) : List.of();
@@ -266,8 +264,10 @@ public abstract class MixinGuiTransportSelection extends GuiNPCInterface
 
         pose.popPose();
 
-        this.cnpcplus$canTravel = self.npc == null || this.cnpcplus$fareReady
-                && (!this.cnpcplus$paid || TransportFare.pay(Minecraft.getInstance().player.getInventory(), this.cnpcplus$costs, false));
+        // Legacy/free travel uses CNPC's packet even if optional metadata has not arrived.
+        // The server's fare guard still rejects unconfirmed paid travel.
+        this.cnpcplus$canTravel = !this.cnpcplus$paid
+                || TransportFare.pay(Minecraft.getInstance().player.getInventory(), this.cnpcplus$costs, false);
         boolean hoverBlockedRow = false;
         for (int i = 0; i < TransportLayout.ROW_VISIBLE; i++) {
             GuiButtonNop btn = self.getButton(TransportLayout.BTN_ROW_ID_BASE + i);
@@ -526,6 +526,8 @@ public abstract class MixinGuiTransportSelection extends GuiNPCInterface
                 && name.equals(this.cnpcplus$lastClick)) {
             var self = (GuiTransportSelection) (Object) this;
             if (!this.cnpcplus$paid) {
+                var target = TransportClientCache.meta(name);
+                top.cnpcplus.transport.client.TransportTraceClient.begin(name, target == null ? -1 : target.getInt("Id"), "native");
                 Packets.sendServer(new SPacketPlayerTransport(name));
                 self.close();
                 return;
@@ -534,6 +536,7 @@ public abstract class MixinGuiTransportSelection extends GuiNPCInterface
             if (target == null) return;
             var packet = new PacketTransportTravel(self.npc.getId(), target.getInt("Id"), this.cnpcplus$fare.copy());
             Minecraft.getInstance().setScreen(new TransportFareConfirmation(self, name, this.cnpcplus$costs, () -> {
+                top.cnpcplus.transport.client.TransportTraceClient.begin(name, target.getInt("Id"), "paid");
                 TransportPacketHandler.CHANNEL.sendToServer(packet);
                 self.close();
             }));

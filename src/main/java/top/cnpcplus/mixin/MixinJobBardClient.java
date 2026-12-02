@@ -41,6 +41,11 @@ public class MixinJobBardClient {
     private void cnpcplus$bardAiStep(CallbackInfo ci) {
         JobBard self = (JobBard) (Object) this;
         if (!((JobInterface) self).npc.isClientSide()) return;
+        // CNPC keeps ticking the bard job on a corpse; cancel before selection or same-song handoff.
+        if (self.npc.isKilled() || self.npc.isDeadOrDying()) {
+            ci.cancel();
+            return;
+        }
         List<String[]> songs = SongListStore.get(self);
         boolean fallback = false;
         if (songs == null || songs.isEmpty()) {

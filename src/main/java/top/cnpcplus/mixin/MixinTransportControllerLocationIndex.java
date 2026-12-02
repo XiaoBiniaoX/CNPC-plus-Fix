@@ -3,7 +3,6 @@ package top.cnpcplus.mixin;
 import java.util.HashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
-import noppes.npcs.entity.EntityNPCInterface;
 import noppes.npcs.controllers.TransportController;
 import noppes.npcs.controllers.data.TransportCategory;
 import noppes.npcs.controllers.data.TransportLocation;
@@ -16,8 +15,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import top.cnpcplus.transport.TransportLocationIndex;
-import top.cnpcplus.transport.TransportOwnership;
-import top.cnpcplus.transport.TransportVisualMeta;
 
 @Mixin(value = TransportController.class, remap = false)
 public abstract class MixinTransportControllerLocationIndex {
@@ -48,16 +45,6 @@ public abstract class MixinTransportControllerLocationIndex {
         CompoundTag copy = data.copy();
         copy.putInt("Id", -1);
         return copy;
-    }
-
-    @Inject(method = "saveLocation", at = @At("RETURN"), require = 1)
-    private void cnpcplus$assignOwner(int category, CompoundTag tag, ServerPlayer player, EntityNPCInterface npc,
-                                     CallbackInfoReturnable<TransportLocation> cir) {
-        TransportLocation location = cir.getReturnValue();
-        if (location != null && npc != null && TransportOwnership.owner(location) == null) {
-            ((TransportVisualMeta) location).cnpcplus$setOwner(npc.getUUID());
-            saveCategories();
-        }
     }
 
     @Inject(method = "removeLocation", at = @At("HEAD"), cancellable = true, require = 1)

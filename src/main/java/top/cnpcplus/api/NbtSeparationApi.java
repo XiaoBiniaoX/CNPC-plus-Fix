@@ -56,6 +56,11 @@ public final class NbtSeparationApi {
         return store.makePortable(tag);
     }
 
+    /** Read-only values for a detached model preview; safe on its IO worker. Inline data wins. */
+    public void readPreview(CompoundTag tag, java.io.File worldDirectory) throws java.io.IOException {
+        store.readPreview(tag, worldDirectory);
+    }
+
     private static void requireServerThread(EntityNPCInterface npc) {
         if (npc == null) return;
         var server = npc.getServer();

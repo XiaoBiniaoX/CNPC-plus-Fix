@@ -37,10 +37,14 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
     private boolean globalFrozen;
     private boolean canFreeze;
     private long copyRequest;
+    private boolean copyRiders;
+    private Boolean hasRiders;
+    private top.cnpcplus.api.preview.ClientClonePreviewApi.Preview modelPreview;
     private final long opened = System.nanoTime();
 
     public GuiWandNpcList() {
         copying = player != null && player.getMainHandItem().getItem() == CustomItems.cloner;
+        copyRiders = player != null && top.cnpcplus.clone.CloneMounts.copyRiders(player.getMainHandItem());
         imageWidth = 420;
         imageHeight = 222;
     }
@@ -74,6 +78,10 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
             addButton(new GuiButtonNop(this, 5, guiLeft + 330, guiTop + 134, 82, 20, "remote.resetall"));
             addButton(new GuiButtonNop(this, 3, guiLeft + 330, guiTop + 158, 82, 20, "cnpcplus.wand.freezeAll"));
             addButton(new GuiButtonNop(this, 7, guiLeft + 330, guiTop + 182, 82, 20, "cnpcplus.wand.freezeOne"));
+        } else {
+            addLabel(new GuiLabel(8, "cnpcplus.clone.copyRiders", guiLeft + 330, guiTop + 112));
+            addButton(new GuiButtonNop(this, 8, guiLeft + 330, guiTop + 128, 82, 20,
+                    new String[]{"gui.no", "gui.yes"}, copyRiders ? 1 : 0));
         }
         filter();
     }
@@ -104,6 +112,8 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
         if (id != previewId) {
             previewId = id;
             preview = null;
+            if (modelPreview != null) modelPreview.close();
+            modelPreview = null; hasRiders = null;
             previewRequest = System.nanoTime();
             if (id >= 0) WandNpcPacket.send(id, previewRequest, false);
         }
@@ -112,7 +122,10 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
 
     public void acceptPreview(int id, long request, CompoundTag snapshot) {
         if (id != previewId || request != previewRequest) return;
+        if (modelPreview != null) modelPreview.close();
         preview = snapshot == null ? null : PlayerTextPreview.npc(snapshot);
+        hasRiders = snapshot == null ? null : snapshot.getBoolean("CNPCPlusHasRiders");
+        modelPreview = preview == null ? null : top.cnpcplus.api.preview.ClientClonePreviewApi.prepare(preview, snapshot);
     }
 
     public void acceptFreezeState(boolean global, boolean allowed, int[] ids) {
@@ -186,6 +199,8 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
                 copyRequest = 0;
                 previewId = -1;
                 preview = null;
+                if (modelPreview != null) modelPreview.close();
+                modelPreview = null; hasRiders = null;
                 if (list != null) list.cancelDrag();
                 selectionChanged();
                 Packets.sendServer(new SPacketRemoteNpcsGet());
@@ -194,6 +209,11 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
                 if (copying || ids.size() != 1 || !canFreeze || globalFrozen) return;
                 previewRequest = System.nanoTime();
                 WandNpcPacket.toggleFreeze(ids.get(0), previewRequest);
+            }
+            case 8 -> {
+                copyRiders = button.getValue() == 1;
+                player.getMainHandItem().getOrCreateTag().putBoolean(top.cnpcplus.clone.CloneMounts.COPY_RIDERS, copyRiders);
+                WandNpcPacket.setCopyRiders(copyRiders);
             }
             default -> { }
         }
@@ -232,6 +252,8 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
         setFocused(null);
         setDragging(false);
         preview = null;
+        if (modelPreview != null) modelPreview.close();
+        modelPreview = null;
         previewId = -1;
         previewRequest = 0;
         copyRequest = 0;
@@ -245,9 +267,11 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
             graphics.enableScissor(guiLeft + 4, guiTop + 26, guiLeft + 120, guiTop + 200);
             try {
                 int rotation = (int)((System.nanoTime() - opened) / 1_000_000_000.0 * 12) % 360;
-                noppes.npcs.client.gui.custom.components.CustomGuiEntityDisplay.drawEntity(
-                        graphics, preview, 62, 182, 1.7F, rotation, x, y, guiLeft, guiTop, false, false);
+                if (modelPreview != null) modelPreview.render(new top.cnpcplus.api.preview.ClientClonePreviewApi.View(
+                        graphics, guiLeft + 4, guiTop + 26, 116, 174, rotation));
             } finally { graphics.disableScissor(); }
         }
+        if (!hasSubGui() && copying && hasRiders != null) graphics.drawWordWrap(font,
+                Component.translatable(hasRiders ? "cnpcplus.clone.ridersYes" : "cnpcplus.clone.ridersNo"), guiLeft + 8, guiTop + 28, 108, 0xFF35D6E8);
     }
 }

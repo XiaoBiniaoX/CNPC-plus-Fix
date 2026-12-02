@@ -23,10 +23,17 @@ public class MixinBrewingRecipes implements BrewingProductionAccess {
     @Shadow int brewTime;
     @Shadow int fuel;
     @Unique private int cnpcplus$recipe = -1;
-    @Unique private ItemStack[] cnpcplus$produced = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY};
-    @Unique private int[] cnpcplus$producedRecipes = {-1, -1, -1};
-    @Unique private long[] cnpcplus$producedBatches = {-1L, -1L, -1L};
+    @Unique private ItemStack[] cnpcplus$produced = new ItemStack[3];
+    @Unique private int[] cnpcplus$producedRecipes = new int[3];
+    @Unique private long[] cnpcplus$producedBatches = new long[3];
     @Unique private long cnpcplus$brewBatchCounter;
+    // Mixin's field-initializer copier cannot transplant array-literal xASTORE instructions.
+    @Inject(method = "<init>", at = @At("RETURN"), require = 1)
+    private void cnpcplus$initializeOutputs(CallbackInfo ci) {
+        java.util.Arrays.fill(cnpcplus$produced, ItemStack.EMPTY);
+        java.util.Arrays.fill(cnpcplus$producedRecipes, -1);
+        java.util.Arrays.fill(cnpcplus$producedBatches, -1L);
+    }
     @Inject(method = "serverTick", at = @At("HEAD"), cancellable = true, require = 1)
     private static void cnpcplus$tick(Level level, BlockPos pos, BlockState state, BrewingStandBlockEntity block, CallbackInfo ci) {
         MixinBrewingRecipes self = (MixinBrewingRecipes)(Object)block;

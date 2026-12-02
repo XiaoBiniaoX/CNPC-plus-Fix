@@ -15,7 +15,8 @@ public abstract class MixinClientCloneSaveFeedback {
     @Redirect(method = "accept", at = @At(value = "INVOKE", target = "Lnoppes/npcs/client/controllers/ClientCloneController;addClone(Lnet/minecraft/nbt/CompoundTag;Ljava/lang/String;I)Ljava/lang/String;"), require = 1)
     private String cnpcplus$reportFailure(ClientCloneController controller, CompoundTag data, String name, int tab) {
         long before = controller.lastLoaded;
-        String result = controller.addClone(data, name, tab);
+        CompoundTag saved = data.copy(); saved.remove(top.cnpcplus.clone.CloneMounts.SOURCE);
+        String result = controller.addClone(saved, name, tab);
         if (controller.lastLoaded == before) Minecraft.getInstance().gui.getChat().addMessage(
                 Component.translatable("cnpcplus.clone.saveFailed").withStyle(ChatFormatting.RED));
         return result;

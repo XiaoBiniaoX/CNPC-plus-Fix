@@ -1,6 +1,16 @@
 package top.cnpcplus.mixin;
 
 import noppes.npcs.client.gui.GuiNpcMobSpawnerAdd;
+import noppes.npcs.client.gui.util.GuiNPCInterface;
+import noppes.npcs.shared.client.gui.components.GuiButtonNop;
+import noppes.npcs.shared.client.gui.components.GuiLabel;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.client.gui.GuiGraphics;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import top.cnpcplus.clone.CloneMounts;
+import top.cnpcplus.wand.network.WandNpcPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,7 +41,56 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * 已由 javap 字节码 {@code istore 4} 确认；用槽位而非变量名，不依赖调试信息是否保留。
  */
 @Mixin(value = GuiNpcMobSpawnerAdd.class, remap = false)
-public class MixinGuiNpcMobSpawnerAddTab {
+public abstract class MixinGuiNpcMobSpawnerAddTab extends GuiNPCInterface {
+
+    @Shadow private CompoundTag compound;
+    @Unique private long cnpcplus$request;
+    @Unique private boolean cnpcplus$copyFailed;
+
+    @Inject(method = "m_7856_", at = @At("TAIL"), require = 1)
+    private void cnpcplus$riders(CallbackInfo ci) {
+        var source = compound.getCompound(CloneMounts.SOURCE);
+        addLabel(new GuiLabel(90, "cnpcplus.clone.copyRiders", guiLeft + 4, guiTop + 124));
+        addButton(new GuiButtonNop(this, 90, guiLeft + 100, guiTop + 119, 66, 20,
+                new String[]{"gui.no", "gui.yes"}, source.getBoolean("Riders") ? 1 : 0));
+        getButton(90).setEnabled(source.hasUUID("UUID") && cnpcplus$request == 0);
+        getButton(0).setEnabled(cnpcplus$request == 0 && !cnpcplus$copyFailed);
+    }
+
+    @Inject(method = "buttonEvent", at = @At("HEAD"), cancellable = true, require = 1)
+    private void cnpcplus$toggleRiders(GuiButtonNop button, CallbackInfo ci) {
+        if (button.id == 0 && (cnpcplus$request != 0 || cnpcplus$copyFailed)) { ci.cancel(); return; }
+        if (button.id != 90) return;
+        cnpcplus$request = System.nanoTime(); cnpcplus$copyFailed = false;
+        boolean enabled = button.getValue() == 1;
+        player.getMainHandItem().getOrCreateTag().putBoolean(CloneMounts.COPY_RIDERS, enabled);
+        getButton(0).setEnabled(false); getButton(90).setEnabled(false);
+        WandNpcPacket.setCopyRiders(enabled, cnpcplus$request);
+        ci.cancel();
+    }
+
+    @Inject(method = "accept", at = @At("HEAD"), cancellable = true, require = 1)
+    private void cnpcplus$waitForCopy(boolean confirm, CallbackInfo ci) {
+        if (confirm && (cnpcplus$request != 0 || cnpcplus$copyFailed)) ci.cancel();
+    }
+
+    @Inject(method = "setGuiData", at = @At("HEAD"), cancellable = true, require = 1)
+    private void cnpcplus$receiveCopy(CompoundTag reply, CallbackInfo ci) {
+        if (!reply.contains("CNPCPlusCopyRequest")) return;
+        ci.cancel();
+        if (cnpcplus$request == 0 || reply.getLong("CNPCPlusCopyRequest") != cnpcplus$request) return;
+        cnpcplus$request = 0;
+        cnpcplus$copyFailed = !reply.contains("CNPCPlusClone");
+        if (!cnpcplus$copyFailed) compound = reply.getCompound("CNPCPlusClone").copy();
+        getButton(0).setEnabled(!cnpcplus$copyFailed); getButton(90).setEnabled(true);
+    }
+
+    @Override public void m_88315_(GuiGraphics g, int x, int y, float partial) {
+        super.m_88315_(g, x, y, partial);
+        if (cnpcplus$request != 0 || cnpcplus$copyFailed) g.drawWordWrap(font,
+                net.minecraft.network.chat.Component.translatable(cnpcplus$copyFailed ? "cnpcplus.clone.recaptureFailed" : "cnpcplus.clone.recapturing"),
+                guiLeft + 4, guiTop + 145, imageWidth - 8, cnpcplus$copyFailed ? 0xFFAA0000 : 0xFF202020);
+    }
 
     @Shadow(remap = false)
     private static int tab;

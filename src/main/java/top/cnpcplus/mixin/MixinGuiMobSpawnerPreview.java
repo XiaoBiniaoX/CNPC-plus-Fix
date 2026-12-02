@@ -5,6 +5,8 @@ import net.minecraft.nbt.CompoundTag;
 import noppes.npcs.client.gui.GuiNpcMobSpawner;
 import noppes.npcs.client.gui.util.GuiNPCInterface;
 import noppes.npcs.shared.client.gui.components.GuiCustomScrollNop;
+import noppes.npcs.shared.client.gui.components.GuiButtonNop;
+import noppes.npcs.shared.client.gui.components.GuiLabel;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -21,6 +23,17 @@ public abstract class MixinGuiMobSpawnerPreview extends GuiNPCInterface implemen
     private void cnpcplus$init(CallbackInfo ci) {
         if (cnpcplus$preview == null) cnpcplus$preview = new ClonePreview();
         else cnpcplus$preview.clear();
+        addLabel(new GuiLabel(90, "cnpcplus.clone.copyRiders", guiLeft + 171, guiTop + 57));
+        addButton(new GuiButtonNop(this, 90, guiLeft + 171, guiTop + 73, 80, 20, new String[]{"gui.no", "gui.yes"},
+                top.cnpcplus.clone.CloneMounts.copyRiders(player.getMainHandItem()) ? 1 : 0));
+    }
+    @Inject(method = "buttonEvent", at = @At("HEAD"), cancellable = true, require = 1)
+    private void cnpcplus$copyOption(GuiButtonNop button, CallbackInfo ci) {
+        if (button.id != 90) return;
+        boolean enabled = button.getValue() == 1;
+        player.getMainHandItem().getOrCreateTag().putBoolean(top.cnpcplus.clone.CloneMounts.COPY_RIDERS, enabled);
+        top.cnpcplus.wand.network.WandNpcPacket.setCopyRiders(enabled);
+        ci.cancel();
     }
     @Override public void m_88315_(GuiGraphics g, int mx, int my, float partial) {
         super.m_88315_(g, mx, my, partial);

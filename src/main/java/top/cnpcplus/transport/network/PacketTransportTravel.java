@@ -15,7 +15,6 @@ import noppes.npcs.entity.EntityNPCInterface;
 import noppes.npcs.packets.server.SPacketDimensionTeleport;
 import noppes.npcs.roles.RoleTransporter;
 import top.cnpcplus.transport.TransportFare;
-import top.cnpcplus.transport.TransportLanding;
 
 public record PacketTransportTravel(int npcId, int targetId, CompoundTag agreedFare) {
     public void encode(FriendlyByteBuf buf) {
@@ -37,7 +36,9 @@ public record PacketTransportTravel(int npcId, int targetId, CompoundTag agreedF
             if (npc == null || npc.getId() != npcId || !(npc.role instanceof RoleTransporter role)) return;
             var source = role.getLocation();
             if (source != null && source.category != null) {
-                travel(player, npc, source, source.category.locations.get(targetId), agreedFare);
+                var target = source.category.locations.get(targetId);
+                top.cnpcplus.transport.TransportTrace.begin(player, "paid", target == null ? "missing" : target.name, npc, source, target);
+                travel(player, npc, source, target, agreedFare);
             }
         });
         context.setPacketHandled(true);
@@ -55,11 +56,6 @@ public record PacketTransportTravel(int npcId, int targetId, CompoundTag agreedF
             return;
         }
         var costs = TransportFare.items(fare);
-        var destination = TransportLanding.find(player, target.dimension, target.pos);
-        if (destination.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("cnpcplus.transporter.destination.unsafe"));
-            return;
-        }
         if (!TransportFare.pay(player.getInventory(), costs, false)) {
             player.sendSystemMessage(Component.translatable("cnpcplus.transporter.fare.missing"));
             return;
@@ -70,7 +66,6 @@ public record PacketTransportTravel(int npcId, int targetId, CompoundTag agreedF
             player.sendSystemMessage(Component.translatable("cnpcplus.transporter.fare.missing"));
             return;
         }
-        var pos = destination.get();
-        SPacketDimensionTeleport.teleportPlayer(player, pos.x, pos.y, pos.z, target.dimension);
+        SPacketDimensionTeleport.teleportPlayer(player, target.pos.getX(), target.pos.getY(), target.pos.getZ(), target.dimension);
     }
 }

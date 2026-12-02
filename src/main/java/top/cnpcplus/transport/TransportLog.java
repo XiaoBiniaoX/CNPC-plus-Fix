@@ -12,6 +12,7 @@ public final class TransportLog {
     public static final String BUILD = "4.2.0";
 
     public static void banner() {
+        TransportTrace.banner();
         String msg = "[cnpcplus] transport panel build=" + BUILD + " loaded";
         try {
             noppes.npcs.shared.common.util.LogWriter.info(msg);

@@ -24,7 +24,7 @@ import top.cnpcplus.ai.NpcControlAccess;
 /** No client-supplied NBT or disk path: server captures an authorized, already-loaded NPC. */
 public record WandNpcPacket(int entityId, long request, boolean copying, boolean toggleFreeze) {
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation("cnpcplus", "wand"), () -> "3", "3"::equals, "3"::equals);
+            new ResourceLocation("cnpcplus", "wand"), () -> "5", "5"::equals, "5"::equals);
 
     public static void init() {
         CHANNEL.registerMessage(0, WandNpcPacket.class, WandNpcPacket::encode, WandNpcPacket::decode,
@@ -33,6 +33,8 @@ public record WandNpcPacket(int entityId, long request, boolean copying, boolean
                 Snapshot::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(2, FreezeState.class, FreezeState::encode, FreezeState::decode,
                 FreezeState::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(3, CopyRiders.class, CopyRiders::encode, CopyRiders::decode,
+                CopyRiders::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
     public static void send(int id, long request, boolean copying) { CHANNEL.sendToServer(new WandNpcPacket(id, request, copying, false)); }
     public static void toggleFreeze(int id, long request) { CHANNEL.sendToServer(new WandNpcPacket(id, request, false, true)); }
@@ -53,7 +55,8 @@ public record WandNpcPacket(int entityId, long request, boolean copying, boolean
                 if (copying) {
                     if (tool != CustomItems.cloner || !CustomNpcsPermissions.hasPermission(player, CustomNpcsPermissions.NPC_CLONE)
                             || CustomNpcs.OpsOnly && !player.server.getPlayerList().isOp(player.getGameProfile())) return;
-                    CompoundTag captured = top.cnpcplus.clone.CloneMounts.capture(npc);
+                    CompoundTag captured = top.cnpcplus.clone.CloneMounts.captureForEditor(npc,
+                            top.cnpcplus.clone.CloneMounts.copyRiders(player.getMainHandItem()));
                     // Portable hook runs BEFORE native cleanTags removes UUIDs; failed captures leave the old clone intact.
                     ServerCloneController.Instance.cleanTags(captured);
                     PlayerData.get(player).cloned = captured.copy();
@@ -67,7 +70,14 @@ public record WandNpcPacket(int entityId, long request, boolean copying, boolean
                         player.serverLevel().players().forEach(WandNpcPacket::sendFreezeState);
                     }
                     snapshot = npc.writeSpawnData().copy();
+                    snapshot.putBoolean("CNPCPlusHasRiders", !npc.getPassengers().isEmpty() || npc.getVehicle() != null);
                     snapshot.putString("CNPCPlusPreviewType", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(npc.getType()).toString());
+                    if (top.cnpcplus.api.preview.ClonePreviewApi.hasProviders()) {
+                        CompoundTag saved = npc.saveWithoutId(new CompoundTag());
+                        saved.remove("Passengers");
+                        saved.putString("id", snapshot.getString("CNPCPlusPreviewType"));
+                        snapshot.put("CNPCPlusPreviewExtensions", top.cnpcplus.api.preview.ClonePreviewApi.snapshot(saved, CustomNpcs.getLevelSaveDirectory()));
+                    }
                 }
             } catch (Exception e) {
                 snapshot = null;
@@ -89,6 +99,43 @@ public record WandNpcPacket(int entityId, long request, boolean copying, boolean
         }
         boolean allowed = CustomNpcsPermissions.hasPermission(player, CustomNpcsPermissions.NPC_FREEZE);
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new FreezeState(CustomNpcs.FreezeNPCs, allowed, ids.toIntArray()));
+    }
+
+    public static void setCopyRiders(boolean enabled) { setCopyRiders(enabled, 0); }
+    public static void setCopyRiders(boolean enabled, long request) { CHANNEL.sendToServer(new CopyRiders(enabled, request)); }
+    private record CopyRiders(boolean enabled, long request) {
+        private void encode(FriendlyByteBuf buf) { buf.writeBoolean(enabled); buf.writeLong(request); }
+        private static CopyRiders decode(FriendlyByteBuf buf) { return new CopyRiders(buf.readBoolean(), buf.readLong()); }
+        private void handle(Supplier<NetworkEvent.Context> ctx) {
+            var context = ctx.get();
+            context.enqueueWork(() -> {
+                var player = context.getSender();
+                if (player == null) return;
+                CompoundTag captured = null;
+                try {
+                    if (player.getMainHandItem().getItem() != CustomItems.cloner
+                            || !CustomNpcsPermissions.hasPermission(player, CustomNpcsPermissions.NPC_GUI)
+                            || !CustomNpcsPermissions.hasPermission(player, CustomNpcsPermissions.NPC_CLONE)
+                            || CustomNpcs.OpsOnly && !player.server.getPlayerList().isOp(player.getGameProfile())) return;
+                    player.getMainHandItem().getOrCreateTag().putBoolean(top.cnpcplus.clone.CloneMounts.COPY_RIDERS, enabled);
+                    player.inventoryMenu.broadcastChanges();
+                    if (request == 0) return;
+                    var previous = PlayerData.get(player).cloned;
+                    var source = previous == null ? new CompoundTag() : previous.getCompound(top.cnpcplus.clone.CloneMounts.SOURCE);
+                    var entity = player.level().getEntity(source.getInt("Id"));
+                    if (entity != null && !entity.isRemoved() && source.hasUUID("UUID") && source.getUUID("UUID").equals(entity.getUUID())) {
+                        captured = top.cnpcplus.clone.CloneMounts.captureForEditor(entity, enabled);
+                        ServerCloneController.Instance.cleanTags(captured);
+                        PlayerData.get(player).cloned = captured.copy();
+                    }
+                } catch (java.io.IOException | RuntimeException error) {
+                    org.slf4j.LoggerFactory.getLogger("cnpcplus").error("[clone] recapture failed", error);
+                } finally {
+                    if (request != 0) CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Snapshot(-1, request, true, captured));
+                }
+            });
+            context.setPacketHandled(true);
+        }
     }
 
     private record FreezeState(boolean global, boolean allowed, int[] ids) {

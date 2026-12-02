@@ -36,7 +36,7 @@ public record ClonePreviewPacket(int slot, int tab, String name, long request) {
     private static final byte[] EMPTY = new byte[0];
     static { IO.allowCoreThreadTimeOut(true); }
     private record Pending(net.minecraft.server.network.ServerGamePacketListenerImpl connection,
-            int tab, String name, long request, long submitted, Future<byte[]> future) {}
+            int tab, String name, long request, long submitted, Future<byte[]> future, boolean delayed) {}
 
     public static void init() {
         CHANNEL.registerMessage(0, ClonePreviewPacket.class, ClonePreviewPacket::encode, ClonePreviewPacket::decode,
@@ -62,6 +62,7 @@ public record ClonePreviewPacket(int slot, int tab, String name, long request) {
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
             if (player == null || slot < 0 || slot > 1) return;
+            if (!allowed(player) || !ClonePreviewData.validSelection(tab, name)) return;
             var pending = PENDING.computeIfAbsent(player.server, server -> new HashMap<>());
             Pending[] slots = pending.get(player.getUUID());
             if (slots == null) {
@@ -73,19 +74,15 @@ public record ClonePreviewPacket(int slot, int tab, String name, long request) {
             if (previous != null && previous.future != null) previous.future.cancel(false);
             long now = System.nanoTime();
             if (previous != null && now - previous.submitted < TimeUnit.MILLISECONDS.toNanos(150)) {
-                slots[slot] = new Pending(player.connection, tab, name, request, previous.submitted, null);
-                return; // Bound replies too: an abusive stream must not amplify outbound traffic.
+                slots[slot] = new Pending(player.connection, tab, name, request, previous.submitted, null, true);
+                return; // Coalesce rapid selections; tick starts the latest one after the same rate limit.
             }
-            slots[slot] = new Pending(player.connection, tab, name, request, now, null);
+            slots[slot] = new Pending(player.connection, tab, name, request, now, null, false);
             try {
-                if (!allowed(player) || !ClonePreviewData.validSelection(tab, name)) {
-                    reply(player, tab, name, request, EMPTY);
-                    return;
-                }
                 File world = CustomNpcs.getLevelSaveDirectory();
                 File clones = new File(world, "clones");
                 Future<byte[]> future = readAsync(clones, world, tab, name);
-                slots[slot] = new Pending(player.connection, tab, name, request, now, future);
+                slots[slot] = new Pending(player.connection, tab, name, request, now, future, false);
             } catch (Exception e) {
                 reply(player, tab, name, request, EMPTY);
             }
@@ -112,13 +109,23 @@ public record ClonePreviewPacket(int slot, int tab, String name, long request) {
                 if (player == null || player.connection != value.connection) {
                     if (value.future != null) value.future.cancel(false);
                     slots[slot] = null;
+                } else if (value.delayed && System.nanoTime() - value.submitted >= TimeUnit.MILLISECONDS.toNanos(150)) {
+                    Future<byte[]> future = null;
+                    try {
+                        if (allowed(player)) {
+                            File world = CustomNpcs.getLevelSaveDirectory();
+                            future = readAsync(new File(world, "clones"), world, value.tab, value.name);
+                        }
+                    } catch (RuntimeException e) { /* Empty reply if IO cannot be scheduled. */ }
+                    slots[slot] = new Pending(value.connection, value.tab, value.name, value.request, System.nanoTime(), future, false);
+                    if (future == null) reply(player, value.tab, value.name, value.request, EMPTY);
                 } else if (value.future != null && (value.future.isDone()
                     || System.nanoTime() - value.submitted > TimeUnit.SECONDS.toNanos(5))) {
                     byte[] bytes = EMPTY;
                     try { if (value.future.isDone() && allowed(player)) bytes = value.future.get(); }
                     catch (Exception e) { /* Explicit empty reply below. */ }
                     value.future.cancel(false);
-                    slots[slot] = new Pending(value.connection, value.tab, value.name, value.request, value.submitted, null);
+                    slots[slot] = new Pending(value.connection, value.tab, value.name, value.request, value.submitted, null, false);
                     reply(player, value.tab, value.name, value.request, bytes);
                 }
             }

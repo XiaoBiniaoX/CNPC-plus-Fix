@@ -209,6 +209,7 @@ public final class TransportClientCache {
         IMG_SIZE.clear();
         IMAGE_REQUESTED.clear();
         root = null;
+        playerRoot = new CompoundTag();
         currentName = "";
         panel = new CompoundTag();
     }

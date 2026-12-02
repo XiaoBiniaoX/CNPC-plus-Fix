@@ -16,7 +16,7 @@ public abstract class MixinClonerMountCapture {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;m_20086_(Lnet/minecraft/nbt/CompoundTag;)Z"), require = 1)
     private boolean cnpcplus$captureWholeMount(Entity target, CompoundTag destination, PlayerInteractEvent.EntityInteract event) {
         try {
-            CompoundTag captured = CloneMounts.capture(target);
+            CompoundTag captured = CloneMounts.captureForEditor(target, CloneMounts.copyRiders(event.getEntity().getItemInHand(event.getHand())));
             for (String key : captured.getAllKeys()) destination.put(key, captured.get(key));
             return true;
         } catch (Exception | LinkageError e) {

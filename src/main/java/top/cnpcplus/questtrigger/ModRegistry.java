@@ -13,6 +13,8 @@ import top.cnpcplus.CnpcPlus;
 public class ModRegistry {
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, CnpcPlus.MOD_ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, CnpcPlus.MOD_ID);
+    public static final RegistryObject<Item> QUEST_WAND = ITEMS.register("quest_wand", () -> new top.cnpcplus.debug.DebugToolItem(true));
+    public static final RegistryObject<Item> FACTION_WAND = ITEMS.register("faction_wand", () -> new top.cnpcplus.debug.DebugToolItem(false));
     public static final DeferredRegister<BlockEntityType<?>> TILES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, CnpcPlus.MOD_ID);
 
     public static final RegistryObject<BlockQuestTrigger> QUEST_TRIGGER =

@@ -21,6 +21,7 @@ public class SubGuiColorWheel extends GuiBasic implements ITextfieldListener {
     protected int rgb;
     private float hue, saturation, value;
     private boolean updatingFields;
+    private boolean hexValid = true;
     private int dragging; // 1 = wheel, 2 = brightness
     private ResourceLocation wheel;
 
@@ -29,7 +30,7 @@ public class SubGuiColorWheel extends GuiBasic implements ITextfieldListener {
         rgb = color & 0xFFFFFF;
         fromRgb();
         imageWidth = 296;
-        imageHeight = 236;
+        imageHeight = 216;
         setBackground("menubg.png");
     }
 
@@ -47,7 +48,14 @@ public class SubGuiColorWheel extends GuiBasic implements ITextfieldListener {
             field.setResponder(text -> editChannel(channel, text));
             addTextField(field);
         }
-        addButton(new GuiButtonNop(this, 1, guiLeft + 98, guiTop + 208, 100, 20, "gui.done"));
+        GuiTextFieldNop hex = new GuiTextFieldNop(13, this, guiLeft + 154, guiTop + 150, 82, 20,
+                String.format("#%06X", rgb)) {
+            @Override public int getTextColor() { return hexValid ? 0xE0E0E0 : 0xFF7777; }
+        };
+        hex.setMaxLength(7);
+        hex.setResponder(this::editHex);
+        addTextField(hex);
+        addButton(new GuiButtonNop(this, 1, guiLeft + 98, guiTop + 188, 100, 20, "gui.done"));
         if (wheel == null) createWheel();
     }
 
@@ -59,7 +67,18 @@ public class SubGuiColorWheel extends GuiBasic implements ITextfieldListener {
             int shift = 16 - channel * 8;
             rgb = (rgb & ~(255 << shift)) | (number << shift);
             fromRgb();
+            syncFields(10 + channel);
         } catch (NumberFormatException ignored) { /* An empty draft must not reset the other channels. */ }
+    }
+
+    private void editHex(String text) {
+        if (updatingFields) return;
+        String digits = text.startsWith("#") ? text.substring(1) : text;
+        hexValid = digits.matches("[0-9a-fA-F]{6}");
+        if (!hexValid) return;
+        rgb = Integer.parseInt(digits, 16);
+        fromRgb();
+        syncFields(13);
     }
 
     private void fromRgb() {
@@ -72,9 +91,18 @@ public class SubGuiColorWheel extends GuiBasic implements ITextfieldListener {
 
     private void fromHsv() {
         rgb = BossBarSettings.hsvToRgb(hue, saturation, value);
+        syncFields(-1);
+    }
+
+    private void syncFields(int editing) {
         updatingFields = true;
         try {
-            for (int i = 0; i < 3; i++) getTextField(10 + i).setValue(Integer.toString((rgb >> (16 - i * 8)) & 255));
+            for (int i = 0; i < 3; i++) if (editing != 10 + i)
+                getTextField(10 + i).setValue(Integer.toString((rgb >> (16 - i * 8)) & 255));
+            if (editing != 13) {
+                hexValid = true;
+                getTextField(13).setValue(String.format("#%06X", rgb));
+            }
         } finally {
             updatingFields = false;
         }
@@ -150,8 +178,9 @@ public class SubGuiColorWheel extends GuiBasic implements ITextfieldListener {
 
     @Override
     public void unFocused(GuiTextFieldNop field) {
-        editChannel(field.id - 10, field.getValue());
-        field.setValue(Integer.toString((rgb >> (16 - (field.id - 10) * 8)) & 255));
+        if (field.id == 13) editHex(field.getValue());
+        else editChannel(field.id - 10, field.getValue());
+        syncFields(-1);
     }
 
     @Override
@@ -204,7 +233,6 @@ public class SubGuiColorWheel extends GuiBasic implements ITextfieldListener {
         }
         int vy = guiTop + 72 + Math.round((1 - value) * 66);
         g.fill(guiLeft + 243, vy - 1, guiLeft + 265, vy + 2, 0xFFFFFFFF);
-        g.drawString(font, String.format("#%06X", rgb), guiLeft + 154, guiTop + 154, 0x202020, false);
-        g.fill(guiLeft + 57, guiTop + 184, guiLeft + 239, guiTop + 195, 0xFF000000 | rgb);
+        g.fill(guiLeft + 57, guiTop + 178, guiLeft + 239, guiTop + 186, 0xFF000000 | rgb);
     }
 }
