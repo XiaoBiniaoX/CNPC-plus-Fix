@@ -93,6 +93,10 @@ public class PacketTransportMetaRequest {
         CompoundTag t = new CompoundTag();
         TransportVisualMeta m = (TransportVisualMeta) (Object) loc;
         t.putInt("Id", loc.id);
+        t.putInt("PosX", loc.pos.getX());
+        t.putInt("PosY", loc.pos.getY());
+        t.putInt("PosZ", loc.pos.getZ());
+        t.putBoolean(TransportKeys.MANUAL_POS, m.cnpcplus$hasManualPos());
         t.put(TransportFare.KEY, m.cnpcplus$getFare().copy());
         t.putString(TransportKeys.NAME, loc.name);
         t.putString("Icon", m.cnpcplus$getIcon());

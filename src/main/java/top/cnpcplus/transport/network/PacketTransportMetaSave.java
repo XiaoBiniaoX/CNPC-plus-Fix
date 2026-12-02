@@ -1,6 +1,8 @@
 package top.cnpcplus.transport.network;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
@@ -118,6 +120,12 @@ public class PacketTransportMetaSave {
                     continue;
                 }
                 TransportVisualMeta m = (TransportVisualMeta) (Object) target;
+                if (t.getBoolean(TransportKeys.MANUAL_POS)
+                        && t.contains("PosX", Tag.TAG_INT) && t.contains("PosY", Tag.TAG_INT)
+                        && t.contains("PosZ", Tag.TAG_INT)) {
+                    target.pos = new BlockPos(t.getInt("PosX"), t.getInt("PosY"), t.getInt("PosZ"));
+                    m.cnpcplus$setManualPos(true);
+                }
                 if (this.disk && t.size() == 1 && t.contains(TransportFare.KEY, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
                     var fare = t.getCompound(TransportFare.KEY);
                     var items = TransportFare.items(fare);
@@ -153,9 +161,6 @@ public class PacketTransportMetaSave {
 
             if (!this.disk) return;
             TransportController.getInstance().saveCategories();
-            noppes.npcs.shared.common.util.LogWriter.warn(
-                    "[cnpcplus] transport meta save npc=" + this.npcId
-                            + " entries=" + this.entries.getAllKeys().size() + " disk=true");
 
             // 241o：回执 —— 服务端把当前状态回传，客户端据此显示"已保存"并刷新（能看见有没有真的存进去）
             try {

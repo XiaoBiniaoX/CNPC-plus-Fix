@@ -13,7 +13,7 @@ import net.minecraft.world.phys.AABB;
 import noppes.npcs.entity.EntityNPCInterface;
 import top.cnpcplus.data.NpcHitboxStore;
 
-/** Common-side hitbox API, added in the current 4.2.0 beta. Queries/callbacks run on the entity's main thread. */
+/** Common-side hitbox API, added in 4.2.0. Queries/callbacks run on the entity's main thread. */
 public final class NpcHitboxApi {
     private record Modifier(ResourceLocation id, int priority, NpcFinalDimensionsModifier callback) {}
     private record Shape(NpcHitboxSize size, float width, float height, AABB bounds) {}

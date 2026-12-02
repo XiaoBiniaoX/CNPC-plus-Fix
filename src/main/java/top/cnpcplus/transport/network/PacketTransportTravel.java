@@ -37,7 +37,6 @@ public record PacketTransportTravel(int npcId, int targetId, CompoundTag agreedF
             var source = role.getLocation();
             if (source != null && source.category != null) {
                 var target = source.category.locations.get(targetId);
-                top.cnpcplus.transport.TransportTrace.begin(player, "paid", target == null ? "missing" : target.name, npc, source, target);
                 travel(player, npc, source, target, agreedFare);
             }
         });

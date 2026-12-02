@@ -33,6 +33,8 @@ public final class TransportKeys {
     public static final String DESC_SPANS = "DescSpans";
     /** 241t：传送点名字的样式区间（列表行文字 / 当前位置文字共用）。 */
     public static final String NAME_SPANS = "NameSpans";
+    /** 仅区分手动坐标与原生编辑者位置；坐标仍存原生 PosX/PosY/PosZ。 */
+    public static final String MANUAL_POS = "CnpcplusManualPos";
 
     public static final int MODE_FILL = 0;
     public static final int MODE_STRETCH = 1;

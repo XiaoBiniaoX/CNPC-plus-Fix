@@ -23,10 +23,4 @@ public abstract class MixinTransportLocationFareSave {
         if (location == null) data.remove(TransportFare.KEY);
         else data.put(TransportFare.KEY, TransportFare.of(location).copy());
     }
-
-    @Inject(method = "saveLocation", at = @At("RETURN"), require = 1)
-    private void cnpcplus$traceSaved(int category, CompoundTag data, ServerPlayer player,
-                                    EntityNPCInterface npc, CallbackInfoReturnable<TransportLocation> cir) {
-        top.cnpcplus.transport.TransportTrace.saved(player, data, cir.getReturnValue());
-    }
 }

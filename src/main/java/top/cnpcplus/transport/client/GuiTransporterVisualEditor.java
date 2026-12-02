@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
 import noppes.npcs.controllers.data.TransportLocation;
 import noppes.npcs.client.gui.roles.GuiNpcTransporter;
 import noppes.npcs.shared.client.gui.components.GuiBasic;
@@ -63,6 +64,10 @@ public class GuiTransporterVisualEditor extends GuiBasic
     private static final int BTN_SAVE_ID = 60;
     private static final int BTN_FARE_ID = 61;
     private static final int AREA_CONTENT_ID = 67;
+    private static final int FIELD_POS_X_ID = 68;
+    private static final int FIELD_POS_Y_ID = 69;
+    private static final int FIELD_POS_Z_ID = 70;
+    private static final String[] POS_KEYS = {"PosX", "PosY", "PosZ"};
 
     private static final int CELL = 30;
     private static final int SWATCH = 14;
@@ -245,6 +250,9 @@ public class GuiTransporterVisualEditor extends GuiBasic
         this.addTextField(this.makeField(FIELD_ICON_PCT_ID));
         this.addTextField(this.makeField(FIELD_X_ID));
         this.addTextField(this.makeField(FIELD_Y_ID));
+        this.addTextField(this.makeField(FIELD_POS_X_ID));
+        this.addTextField(this.makeField(FIELD_POS_Y_ID));
+        this.addTextField(this.makeField(FIELD_POS_Z_ID));
 
 
 
@@ -319,6 +327,17 @@ public class GuiTransporterVisualEditor extends GuiBasic
                 this.applyOffset(false, v);
                 this.commit(this.activeElement == EL_ROW_TEXT || this.activeElement == EL_ROW_ICON
                         || this.activeElement == EL_IMAGE);
+            }
+            case FIELD_POS_X_ID, FIELD_POS_Y_ID, FIELD_POS_Z_ID -> {
+                Integer v = parseInt(raw);
+                if (v == null || !this.isRowElement()) return;
+                CompoundTag meta = TransportClientCache.editMeta(this.selectedName);
+                String key = POS_KEYS[id - FIELD_POS_X_ID];
+                if (meta == null || meta.getInt(key) == v) return;
+                meta.putInt(key, v);
+                meta.putBoolean(TransportKeys.MANUAL_POS, true);
+                copyEditedPosition(meta, this.entryLocal.computeIfAbsent(this.selectedName, k -> new CompoundTag()));
+                this.commit(true);
             }
             default -> { }
         }
@@ -638,15 +657,16 @@ public class GuiTransporterVisualEditor extends GuiBasic
     private static final int SB_SIZE = 0;
     private static final int SB_ICON_PCT = 1;
     private static final int SB_XY = 2;
-    private static final int SB_NAME = 3;
-    private static final int SB_DELETE = 4;
-    private static final int SB_ZOOM = 5;
-    private static final int SB_CONTENT = 6;
-    private static final int SB_FMT = 7;
-    private static final int SB_PALETTE = 8;
-    private static final int SB_GRID = 9;
-    private static final int SB_MODE = 10;
-    private static final int SB_TOTAL = 11;
+    private static final int SB_POS = 3;
+    private static final int SB_NAME = 4;
+    private static final int SB_DELETE = 5;
+    private static final int SB_ZOOM = 6;
+    private static final int SB_CONTENT = 7;
+    private static final int SB_FMT = 8;
+    private static final int SB_PALETTE = 9;
+    private static final int SB_GRID = 10;
+    private static final int SB_MODE = 11;
+    private static final int SB_TOTAL = 12;
 
     private int[] sbLayout() {
         int[] p = new int[SB_TOTAL + 1];
@@ -657,6 +677,8 @@ public class GuiTransporterVisualEditor extends GuiBasic
         if (this.isIconElement()) y += 20;
         p[SB_XY] = y;
         y += 20;
+        p[SB_POS] = y;
+        if (this.isRowElement()) y += 34;
         p[SB_NAME] = y;
         if (this.isRowElement()) {
             y += 20;
@@ -744,6 +766,15 @@ public class GuiTransporterVisualEditor extends GuiBasic
         this.place(FIELD_Y_ID, half + 20, yxy + 1, this.sbFieldW());
 
         if (this.isRowElement()) {
+            int py = p[SB_POS];
+            graphics.drawString(font, tr("cnpcplus.transporter.editor.position"), 4, py + 2, 0xFF88CCFF, false);
+            int axisW = (w - 8) / POS_KEYS.length;
+            for (int axis = 0; axis < POS_KEYS.length; axis++) {
+                int ax = 4 + axis * axisW;
+                int ay = py + 14;
+                graphics.drawString(font, "XYZ".substring(axis, axis + 1), ax, ay + 3, 0xFFCCCCCC, false);
+                this.place(FIELD_POS_X_ID + axis, ax + 12, ay + 1, axisW - 16);
+            }
             int y = p[SB_NAME];
             graphics.drawString(font, tr("cnpcplus.transporter.editor.name"), 4, y + 3, 0xFFCCCCCC, false);
             // 241n：删除遗留条目
@@ -1064,8 +1095,10 @@ public class GuiTransporterVisualEditor extends GuiBasic
                     area.active = false;
                     area.clicked = false;
                 }
+                // 原生点击先登记activeTextfield，再接vanilla焦点，避免按键回落后被处理两次。
+                boolean handled = super.m_6375_(mouseX, mouseY, button);
                 this.setFocused(hit);
-                return super.m_6375_(mouseX, mouseY, button);
+                return handled;
             }
             // 241n：先给内容框（GuiTextArea）——它必须拿到点击才能 active，
             // 否则光标/方向键/Home/输入法整批字符全部无效（CNPC 的 GuiWrapper 会先让输入框吃掉点击）
@@ -1297,6 +1330,13 @@ public class GuiTransporterVisualEditor extends GuiBasic
         if (this.activeElement >= 0) {
             fx.setValue(String.valueOf(this.currentOffset(true)));
             fy.setValue(String.valueOf(this.currentOffset(false)));
+        }
+        CompoundTag meta = TransportClientCache.editMeta(this.selectedName);
+        for (int axis = 0; axis < POS_KEYS.length; axis++) {
+            GuiTextFieldNop field = this.getTextField(FIELD_POS_X_ID + axis);
+            field.enabled = rowElement && meta != null;
+            field.visible = field.enabled;
+            if (field.enabled) field.setValue(String.valueOf(meta.getInt(POS_KEYS[axis])));
         }
         GuiTextArea area = this.textArea();
         if (area != null) {
@@ -1709,11 +1749,17 @@ public class GuiTransporterVisualEditor extends GuiBasic
     private void markEntryDirty(String name) {
         CompoundTag meta = TransportClientCache.editMeta(name);
         if (meta == null) return;
-        CompoundTag t = new CompoundTag();
-        copyEntry(meta, t);
         CompoundTag previous = this.entryLocal.get(name);
-        if (previous != null && previous.contains(TransportFare.KEY)) t.put(TransportFare.KEY, previous.get(TransportFare.KEY));
+        CompoundTag t = previous == null ? new CompoundTag() : previous.copy();
+        copyEntry(meta, t);
         this.entryLocal.put(name, t);
+    }
+
+    /** 仅本次手改的条目携带XYZ；视觉保存不回写其它点的坐标快照。 */
+    private static void copyEditedPosition(CompoundTag src, CompoundTag dst) {
+        if (src == null || !src.getBoolean(TransportKeys.MANUAL_POS)) return;
+        dst.putBoolean(TransportKeys.MANUAL_POS, true);
+        for (String key : POS_KEYS) dst.putInt(key, src.getInt(key));
     }
 
     /** 条目可视化字段必须整体复制；漏字段会在 meta 回包后被旧值盖掉。 */
@@ -1770,6 +1816,7 @@ public class GuiTransporterVisualEditor extends GuiBasic
             if (src != null) {
                 CompoundTag t = new CompoundTag();
                 copyEntry(src, t);
+                copyEditedPosition(this.entryLocal.get(entryName), t);
                 // 241n：改名现在可以实时下发（服务端按**点位 id** 匹配，不会再出现"只存了第一个字"）
                 entries.put(this.entryKey(entryName), t);
             }
@@ -1805,6 +1852,10 @@ public class GuiTransporterVisualEditor extends GuiBasic
         this.syncParentName(meta.getString(TransportKeys.NAME));
         try {
             TransportVisualMeta m = (TransportVisualMeta) (Object) current;
+            m.cnpcplus$setManualPos(meta.getBoolean(TransportKeys.MANUAL_POS));
+            if (m.cnpcplus$hasManualPos()) {
+                current.pos = new BlockPos(meta.getInt("PosX"), meta.getInt("PosY"), meta.getInt("PosZ"));
+            }
             m.cnpcplus$setIcon(meta.getString(TransportKeys.ICON));
             m.cnpcplus$setIconSel(meta.getString(TransportKeys.ICON_SEL));
             m.cnpcplus$setImage(meta.getString(TransportKeys.IMAGE));
@@ -1966,6 +2017,7 @@ public class GuiTransporterVisualEditor extends GuiBasic
             if (src == null) continue;
             CompoundTag t = new CompoundTag();
             copyEntry(src, t);
+            copyEditedPosition(this.entryLocal.get(e.getKey()), t);
             entries.put(this.entryKey(e.getKey()), t);
         }
         TransportPacketHandler.CHANNEL.sendToServer(

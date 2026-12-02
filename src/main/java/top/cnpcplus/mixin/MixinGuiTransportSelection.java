@@ -526,8 +526,6 @@ public abstract class MixinGuiTransportSelection extends GuiNPCInterface
                 && name.equals(this.cnpcplus$lastClick)) {
             var self = (GuiTransportSelection) (Object) this;
             if (!this.cnpcplus$paid) {
-                var target = TransportClientCache.meta(name);
-                top.cnpcplus.transport.client.TransportTraceClient.begin(name, target == null ? -1 : target.getInt("Id"), "native");
                 Packets.sendServer(new SPacketPlayerTransport(name));
                 self.close();
                 return;
@@ -536,7 +534,6 @@ public abstract class MixinGuiTransportSelection extends GuiNPCInterface
             if (target == null) return;
             var packet = new PacketTransportTravel(self.npc.getId(), target.getInt("Id"), this.cnpcplus$fare.copy());
             Minecraft.getInstance().setScreen(new TransportFareConfirmation(self, name, this.cnpcplus$costs, () -> {
-                top.cnpcplus.transport.client.TransportTraceClient.begin(name, target.getInt("Id"), "paid");
                 TransportPacketHandler.CHANNEL.sendToServer(packet);
                 self.close();
             }));

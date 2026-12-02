@@ -62,12 +62,12 @@ public final class CloneEditorClient {
         Minecraft mc = Minecraft.getInstance();
         if (!reply.opening()) {
             if (!SAVING.remove(reply.request()) && reply.request() != session) return;
-            if (reply.data() == null) { message("cnpcplus.clone.saveFailed"); return; }
+            if (reply.data() == null) { message("cnpcplus.clone.editor.saveFailed"); return; }
             if (!reply.serverSide()) {
                 var controller = ClientCloneController.Instance;
                 long before = controller.lastLoaded;
                 controller.addClone(reply.data().copy(), reply.name(), reply.tab());
-                if (before == controller.lastLoaded) { message("cnpcplus.clone.saveFailed"); return; }
+                if (before == controller.lastLoaded) { message("cnpcplus.clone.editor.saveFailed"); return; }
             }
             message("cnpcplus.clone.backupSaved", reply.name());
             return;
@@ -101,7 +101,7 @@ public final class CloneEditorClient {
             if (!waiting) { GuiTextFieldNop.unfocus(); ((IGuiInterface)screen).save(); }
         } catch (RuntimeException error) {
             org.slf4j.LoggerFactory.getLogger("cnpcplus").error("[clone] Closing backup editor after save failure", error);
-            message("cnpcplus.clone.saveFailed");
+            message("cnpcplus.clone.editor.saveFailed");
         } finally {
             pending = 0; source = null; session = 0; editing = null; editor = null; SAVING.add(request);
             NoppesUtil.setLastNpc(null);

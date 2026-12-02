@@ -5,13 +5,19 @@ import noppes.npcs.controllers.data.TransportLocation;
 import noppes.npcs.shared.client.gui.components.GuiButtonNop;
 import noppes.npcs.shared.client.gui.components.GuiTextFieldNop;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import top.cnpcplus.transport.client.GuiTransporterVisualEditor;
+import top.cnpcplus.transport.TransportVisualMeta;
 
 /**
  * 任务241：传送师（GuiNpcTransporter）职业页加「可视化编辑」入口按钮（id 50）。
@@ -56,6 +62,20 @@ public abstract class MixinGuiNpcTransporterEditorButton {
         if (name != null && !name.getValue().trim().isEmpty()) this.location.name = name.getValue().trim();
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
         minecraft.setScreen(new GuiTransporterVisualEditor(minecraft.screen, this.location, self.npc.getId()));
+    }
+
+    @Redirect(method = "save", at = @At(value = "FIELD",
+            target = "Lnoppes/npcs/controllers/data/TransportLocation;pos:Lnet/minecraft/core/BlockPos;",
+            opcode = Opcodes.PUTFIELD), require = 1)
+    private void cnpcplus$useEditorOrManualPos(TransportLocation target, BlockPos editorPos) {
+        if (!((TransportVisualMeta) (Object) target).cnpcplus$hasManualPos()) target.pos = editorPos;
+    }
+
+    @Redirect(method = "save", at = @At(value = "FIELD",
+            target = "Lnoppes/npcs/controllers/data/TransportLocation;dimension:Lnet/minecraft/resources/ResourceKey;",
+            opcode = Opcodes.PUTFIELD), require = 1)
+    private void cnpcplus$useEditorOrManualDimension(TransportLocation target, ResourceKey<Level> editorDimension) {
+        if (!((TransportVisualMeta) (Object) target).cnpcplus$hasManualPos()) target.dimension = editorDimension;
     }
 
     @Inject(method = "setGuiData", at = @At("TAIL"), remap = false)

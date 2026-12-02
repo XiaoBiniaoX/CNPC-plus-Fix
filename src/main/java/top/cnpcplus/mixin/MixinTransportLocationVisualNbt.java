@@ -19,6 +19,7 @@ import top.cnpcplus.transport.TransportVisualMeta;
  */
 @Mixin(value = TransportLocation.class, remap = false)
 public class MixinTransportLocationVisualNbt implements TransportVisualMeta {
+    @Unique private boolean cnpcplus$manualPos;
     @Unique private CompoundTag cnpcplus$fare = new CompoundTag();
     @Unique private java.util.UUID cnpcplus$owner;
 
@@ -42,6 +43,7 @@ public class MixinTransportLocationVisualNbt implements TransportVisualMeta {
     @Inject(method = "readNBT", at = @At("TAIL"), remap = false)
     private void cnpcplus$readVisual(CompoundTag compound, CallbackInfo ci) {
         if (compound == null) return;
+        this.cnpcplus$manualPos = compound.getBoolean(TransportKeys.MANUAL_POS);
         cnpcplus$fare = compound.getCompound(TransportFare.KEY);
         cnpcplus$owner = compound.hasUUID(top.cnpcplus.transport.TransportOwnership.KEY)
                 ? compound.getUUID(top.cnpcplus.transport.TransportOwnership.KEY) : null;
@@ -81,6 +83,7 @@ public class MixinTransportLocationVisualNbt implements TransportVisualMeta {
     private void cnpcplus$writeVisual(CallbackInfoReturnable<CompoundTag> cir) {
         CompoundTag out = cir.getReturnValue();
         if (out == null) return;
+        if (this.cnpcplus$manualPos) out.putBoolean(TransportKeys.MANUAL_POS, true);
         if (!cnpcplus$fare.isEmpty()) out.put(TransportFare.KEY, cnpcplus$fare.copy());
         if (cnpcplus$owner != null) out.putUUID(top.cnpcplus.transport.TransportOwnership.KEY, cnpcplus$owner);
         if (!this.cnpcplus$icon.isEmpty()) out.putString(TransportKeys.ICON, this.cnpcplus$icon);
@@ -105,6 +108,8 @@ public class MixinTransportLocationVisualNbt implements TransportVisualMeta {
         return Math.max(25, Math.min(400, v));
     }
 
+    @Override public boolean cnpcplus$hasManualPos() { return this.cnpcplus$manualPos; }
+    @Override public void cnpcplus$setManualPos(boolean manual) { this.cnpcplus$manualPos = manual; }
     @Override public java.util.UUID cnpcplus$getOwner() { return cnpcplus$owner; }
     @Override public CompoundTag cnpcplus$getFare() { return cnpcplus$fare; }
     @Override public void cnpcplus$setFare(CompoundTag fare) { cnpcplus$fare = fare; }

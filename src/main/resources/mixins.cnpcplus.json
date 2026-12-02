@@ -189,8 +189,6 @@
     "MixinEntityNPCSpawnDataExpand",
     "MixinEntityNPCResetVisibility",
     "MixinRoleTransporterUnlock",
-    "MixinRoleTransporterTrace",
-    "MixinTransportTeleportTrace",
     "MixinTransportFareGuard",
     "MixinTransportLocationFareSave",
     "MixinScriptTypes",

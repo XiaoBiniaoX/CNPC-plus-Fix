@@ -91,10 +91,14 @@ public final class TransportCompatibilityRegression {
             CompoundTag expanded = point.copy(); expanded.putUUID(TransportOwnership.KEY, UUID.randomUUID());
             CompoundTag fare = new CompoundTag(); fare.putBoolean("Enabled", true); expanded.put(TransportFare.KEY, fare);
             expanded.putString(TransportKeys.DESC, "保留介绍");
+            expanded.putBoolean(TransportKeys.MANUAL_POS, true);
             readTail.invoke(extension, expanded, new CallbackInfo("readNBT", false));
             saved = point.copy(); callback = new CallbackInfoReturnable<>("writeNBT", true, saved);
             writeTail.invoke(extension, callback);
             check(saved.equals(expanded), "extension data changed native fields or was lost");
+            check(extension.cnpcplus$hasManualPos(), "manual coordinate choice lost after NBT read");
+            readTail.invoke(extension, point.copy(), new CallbackInfo("readNBT", false));
+            check(!extension.cnpcplus$hasManualPos(), "legacy point inherited a manual coordinate choice");
         }
         // These are the production injection boundaries, rather than a second implementation of ownership logic.
         ClassNode saveMixin = bytecode("top/cnpcplus/mixin/MixinTransportLocationFareSave");
@@ -103,12 +107,17 @@ public final class TransportCompatibilityRegression {
                 check(!call.owner.equals("top/cnpcplus/transport/TransportLanding")
                         && !Set.of("putInt", "putDouble", "putString").contains(call.name), "save hook rewrites native position/dimension");
         }
+        ClassNode editorMixin = bytecode("top/cnpcplus/mixin/MixinGuiNpcTransporterEditorButton");
+        for (MethodNode method : editorMixin.methods) if (method.name.equals("cnpcplus$openEditor"))
+            for (var instruction : method.instructions) if (instruction instanceof MethodInsnNode call)
+                check(!Set.of("save", "sendServer", "sendToServer").contains(call.name),
+                        "opening visual editor unexpectedly saves native coordinates");
         String config = Files.readString(Path.of("src/main/resources/mixins.cnpcplus.json"));
         check(!config.contains("\"MixinRoleTransporterOwnership\""), "native travel still redirects stored coordinates");
         check(!config.contains("\"MixinEntityNPCTransportDelete\""), "NPC deletion still removes shared native points");
         check(Files.readString(Path.of("src/main/java/top/cnpcplus/mixin/MixinGuiTransportSelection.java"))
                 .indexOf("cnpcplus$fareReady") < 0, "free native travel waits for optional metadata");
-        System.out.println("TRANSPORT_COMPATIBILITY_REGRESSION=PASS native transport.dat/IDs/negative coordinates/custom dimension/NBT types/optional metadata/no implicit migration");
+        System.out.println("TRANSPORT_COMPATIBILITY_REGRESSION=PASS native transport.dat/IDs/negative coordinates/custom dimension/NBT types/optional metadata/no implicit migration/no save on editor open");
         System.out.println("HEADLESS_ONLY: native loader and codecs plus production injection checks; no Forge startup or actual teleport");
     }
 
