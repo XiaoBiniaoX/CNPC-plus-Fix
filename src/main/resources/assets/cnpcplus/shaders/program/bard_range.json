@@ -1,0 +1,13 @@
+{
+  "vertex":"blit", "fragment":"cnpcplus:bard_range", "attributes":["Position"],
+  "samplers":[{"name":"DiffuseSampler"},{"name":"DepthSampler"}],
+  "uniforms":[
+    {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"InverseWorldViewProjection","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"OutSize","type":"float","count":2,"values":[1,1]},
+    {"name":"CameraRelativeWorldPosition","type":"float","count":3,"values":[0,0,0]},
+    {"name":"StartHalfSize","type":"float","count":3,"values":[2.3,1.9,2.3]},
+    {"name":"StopHalfSize","type":"float","count":3,"values":[64.3,32.9,64.3]},
+    {"name":"ShowStop","type":"int","count":1,"values":[1]}
+  ]
+}

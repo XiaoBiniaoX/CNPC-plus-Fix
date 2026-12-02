@@ -16,7 +16,7 @@ import noppes.npcs.packets.Packets;
 import noppes.npcs.packets.server.*;
 import noppes.npcs.shared.client.gui.components.*;
 import noppes.npcs.shared.client.gui.listeners.ICustomScrollListener;
-import top.cnpcplus.client.gui.SafeEntityPreview;
+import top.cnpcplus.api.preview.ClientClonePreviewApi;
 import top.cnpcplus.text.client.PlayerTextPreview;
 import top.cnpcplus.wand.WandTools;
 import top.cnpcplus.wand.network.WandNpcPacket;
@@ -28,13 +28,17 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
     private WandNpcScroll list;
     private String search = "";
     private EntityNPCInterface preview;
+    private ClientClonePreviewApi.Preview modelPreview;
     private int previewId = -1;
     private long previewRequest, copyRequest;
     private boolean globalFrozen, canFreeze;
+    private boolean copyRiders;
+    private Boolean hasRiders;
     private it.unimi.dsi.fastutil.ints.IntSet frozenIds = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
     private final long opened = System.nanoTime();
     public GuiWandNpcList() {
         copying = player != null && player.getMainHandItem().getItem() == CustomItems.cloner;
+        copyRiders = player != null && top.cnpcplus.clone.CloneMounts.copyRiders(player.getMainHandItem());
         imageWidth = 420; imageHeight = 222;
     }
     @Override public void init() {
@@ -58,6 +62,10 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
             addButton(new GuiButtonNop(this, 5, guiLeft + 330, guiTop + 134, 82, 20, "remote.resetall"));
             addButton(new GuiButtonNop(this, 3, guiLeft + 330, guiTop + 158, 82, 20, "cnpcplus.wand.freezeAll"));
             addButton(new GuiButtonNop(this, 7, guiLeft + 330, guiTop + 182, 82, 20, "cnpcplus.wand.freezeOne"));
+        } else {
+            addLabel(new GuiLabel(8, "cnpcplus.clone.copyRiders", guiLeft + 330, guiTop + 112));
+            addButton(new GuiButtonNop(this, 8, guiLeft + 330, guiTop + 128, 82, 20,
+                    new String[]{"gui.no", "gui.yes"}, copyRiders ? 1 : 0));
         }
         filter();
     }
@@ -77,6 +85,8 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
         int id = ids.size() == 1 ? ids.get(0) : -1;
         if (id == previewId) { updateFreezeButton(); return; }
         previewId = id; preview = null; previewRequest = System.nanoTime();
+        if (modelPreview != null) modelPreview.close();
+        modelPreview = null; hasRiders = null;
         if (id >= 0) WandNpcPacket.send(id, previewRequest, false);
         updateFreezeButton();
     }
@@ -94,7 +104,11 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
         getButton(7).setMessage(Component.translatable(frozenIds.contains(previewId) ? "cnpcplus.wand.unfreezeOne" : "cnpcplus.wand.freezeOne"));
     }
     public void acceptPreview(int id, long request, CompoundTag snapshot) {
-        if (id == previewId && request == previewRequest) preview = snapshot == null ? null : PlayerTextPreview.npc(snapshot);
+        if (id != previewId || request != previewRequest) return;
+        if (modelPreview != null) modelPreview.close();
+        preview = snapshot == null ? null : PlayerTextPreview.npc(snapshot);
+        hasRiders = snapshot == null ? null : snapshot.getBoolean("CNPCPlusHasRiders");
+        modelPreview = preview == null ? null : ClientClonePreviewApi.prepare(preview, snapshot);
     }
     public void acceptCopy(long request, CompoundTag snapshot) {
         if (!copying || copyRequest == 0 || request != copyRequest) return;
@@ -126,8 +140,19 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
             case 3 -> { if (!copying) Packets.sendServer(new SPacketRemoteFreeze()); }
             case 4 -> { if (ids.size() == 1) { Packets.sendServer(new SPacketRemoteNpcTp(ids.get(0))); close(); } }
             case 5 -> { if (!copying) data.values().stream().distinct().forEach(id -> Packets.sendServer(new SPacketRemoteNpcReset(id))); }
-            case 6 -> { copyRequest = 0; previewId = -1; preview = null; if (list != null) list.cancelDrag(); selectionChanged(); Packets.sendServer(new SPacketRemoteNpcsGet()); }
+            case 6 -> {
+                copyRequest = 0; previewId = -1; preview = null;
+                if (modelPreview != null) modelPreview.close();
+                modelPreview = null; hasRiders = null;
+                if (list != null) list.cancelDrag(); selectionChanged(); Packets.sendServer(new SPacketRemoteNpcsGet());
+            }
             case 7 -> { if (!copying && ids.size() == 1 && canFreeze && !globalFrozen) WandNpcPacket.toggleFreeze(ids.get(0), previewRequest); }
+            case 8 -> {
+                if (!copying) return;
+                copyRiders = button.getValue() == 1;
+                top.cnpcplus.clone.CloneMounts.setCopyRiders(player.getMainHandItem(), copyRiders);
+                WandNpcPacket.setCopyRiders(copyRiders);
+            }
             default -> { }
         }
     }
@@ -155,16 +180,28 @@ public final class GuiWandNpcList extends GuiNpcRemoteEditor implements ICustomS
     @Override public void scrollDoubleClicked(String selected, GuiCustomScrollNop scroll) {}
     @Override public void removed() {
         GuiTextFieldNop.unfocus(); setFocused(null); setDragging(false); preview = null; previewId = -1; previewRequest = copyRequest = 0;
+        if (modelPreview != null) modelPreview.close();
+        modelPreview = null;
+        hasRiders = null;
         if (list != null) list.cancelDrag(); super.removed();
     }
     @Override public void render(GuiGraphics g, int x, int y, float partial) {
         super.render(g, x, y, partial);
         if (preview != null && !hasSubGui()) {
-            g.enableScissor(guiLeft + 4, guiTop + 26, guiLeft + 120, guiTop + 200);
+            int hintHeight = copying && hasRiders != null ? font.split(Component.translatable(
+                    hasRiders ? "cnpcplus.clone.ridersYes" : "cnpcplus.clone.ridersNo"), 108).size() * font.lineHeight + 4 : 0;
+            g.enableScissor(guiLeft + 4, guiTop + 26 + hintHeight, guiLeft + 120, guiTop + 200);
             try {
                 int rotation = (int)((System.nanoTime() - opened) / 1_000_000_000.0 * 12) % 360;
-                if (!SafeEntityPreview.nativeDisplay(g, preview, 62, 182, 1.7F, rotation, x, y, guiLeft, guiTop, false, false)) preview = null;
+                if (!modelPreview.render(new ClientClonePreviewApi.View(g, guiLeft + 4, guiTop + 26 + hintHeight, 116, 174 - hintHeight, rotation))) {
+                    modelPreview.close(); modelPreview = null; preview = null;
+                }
             } finally { g.disableScissor(); }
+        }
+        if (!hasSubGui() && copying) {
+            if (hasRiders != null) g.drawWordWrap(font, Component.translatable(
+                    hasRiders ? "cnpcplus.clone.ridersYes" : "cnpcplus.clone.ridersNo"), guiLeft + 8, guiTop + 28, 108, 0xFF35D6E8);
+            g.drawWordWrap(font, Component.translatable("cnpcplus.clone.riderHelp"), guiLeft + 330, guiTop + 154, 82, 0xFF202020);
         }
     }
 }

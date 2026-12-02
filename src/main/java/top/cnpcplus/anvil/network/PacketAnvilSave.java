@@ -69,8 +69,6 @@ public record PacketAnvilSave(int id, String name, int expCost, boolean nameOnly
                 LOGGER.debug("[anvil] Save拒绝: Registry写入失败 id={}", d.id);
                 return;
             }
-            // 233d-UI9 日志清理：info→debug（默认不输出，只留 error 级）
-            LOGGER.debug("[anvil] 配方保存 id={} name={} exp={} nameOnly={}", d.id, d.name, d.expCost, d.nameOnly);
             c.selectedId = d.id;
             // 一人创建全服可用：全员同步编辑列表（配方生效在服务端事件直查 Registry，无需 RecipeManager 注入）
             AnvilRecipeRegistry.syncToPlayers(sender.server);

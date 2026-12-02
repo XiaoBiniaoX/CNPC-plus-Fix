@@ -28,6 +28,7 @@ public class CnpcPlusClient {
     public CnpcPlusClient(ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(top.cnpcplus.shader.client.ClientShaders.class);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(top.cnpcplus.clone.client.CloneEditorClient.class);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(top.cnpcplus.wand.client.WandHitboxOverlay::render);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(top.cnpcplus.wand.client.WandPathOverlay::render);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(top.cnpcplus.questtrigger.client.QuestTriggerOverlay::onRenderLevelStage);

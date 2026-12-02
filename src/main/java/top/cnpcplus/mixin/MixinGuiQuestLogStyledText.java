@@ -5,69 +5,64 @@ import net.minecraft.world.entity.player.Player;
 import noppes.npcs.api.handler.data.IQuestObjective;
 import noppes.npcs.client.TextBlockClient;
 import noppes.npcs.client.gui.player.GuiQuestLog;
+import noppes.npcs.client.gui.util.GuiNPCInterface;
 import noppes.npcs.controllers.PlayerQuestController;
 import noppes.npcs.controllers.data.Quest;
 import noppes.npcs.quests.QuestInterface;
+import noppes.npcs.quests.QuestItem;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import top.cnpcplus.client.gui.QuestObjectiveList;
+import top.cnpcplus.client.gui.QuestObjectiveScrollAccess;
 import top.cnpcplus.text.TextStyles;
 import top.cnpcplus.text.client.PlayerTextPreview;
 import top.cnpcplus.text.client.StyledTextBlock;
 
 @Mixin(value = GuiQuestLog.class, remap = false)
-public abstract class MixinGuiQuestLogStyledText implements top.cnpcplus.client.gui.QuestObjectiveScrollAccess {
+public abstract class MixinGuiQuestLogStyledText extends GuiNPCInterface implements QuestObjectiveScrollAccess {
     @Shadow public Quest selectedQuest;
     @Shadow private int maxPages;
     @Shadow private Player player;
-    @org.spongepowered.asm.mixin.Unique private int cnpcplus$craftObjectiveScroll;
-    @org.spongepowered.asm.mixin.Unique private Quest cnpcplus$objectiveQuest;
+    @Unique private Quest cnpcplus$objectiveQuest;
+    @Unique private QuestObjectiveList cnpcplus$objectiveList;
 
-    @Override public int cnpcplus$getCraftObjectiveScroll() { return cnpcplus$craftObjectiveScroll; }
-    @Override public void cnpcplus$setCraftObjectiveScroll(int offset) { cnpcplus$craftObjectiveScroll = offset; }
+    @Override public QuestObjectiveList cnpcplus$getObjectiveList() { return cnpcplus$objectiveList; }
 
-    @org.spongepowered.asm.mixin.injection.Inject(method = "drawProgress", at = @At("HEAD"), cancellable = true, require = 1)
-    private void cnpcplus$drawCraftObjectives(net.minecraft.client.gui.GuiGraphics graphics,
-            org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-        if (selectedQuest == null || !(selectedQuest.questInterface instanceof top.cnpcplus.quest.QuestCraft craft)
-                || (Object)this instanceof PlayerTextPreview.QuestLog) return;
+    @Inject(method = "init", at = @At("RETURN"), require = 1)
+    private void cnpcplus$initObjectiveList(CallbackInfo ci) {
+        if (selectedQuest == null || !(selectedQuest.questInterface instanceof QuestItem)
+                || (Object)this instanceof PlayerTextPreview.QuestLog) {
+            cnpcplus$objectiveQuest = null;
+            cnpcplus$objectiveList = null;
+            return;
+        }
         if (cnpcplus$objectiveQuest != selectedQuest) {
             cnpcplus$objectiveQuest = selectedQuest;
-            cnpcplus$craftObjectiveScroll = 0;
+            cnpcplus$objectiveList = new QuestObjectiveList(guiLeft + 142, guiTop + 140,
+                    selectedQuest.questInterface.getObjectives(player));
         }
-        IQuestObjective[] objectives = craft.getObjectives(player);
-        cnpcplus$craftObjectiveScroll = Math.max(0,
-                Math.min(cnpcplus$craftObjectiveScroll, Math.max(0, objectives.length - 3)));
-        GuiQuestLog gui = (GuiQuestLog)(Object)this;
-        int left = gui.guiLeft + 142, top = gui.guiTop;
+        cnpcplus$objectiveList.setPosition(guiLeft + 142, guiTop + 140);
+        cnpcplus$objectiveList.onRelease(0, 0);
+        addRenderableWidget(cnpcplus$objectiveList);
+    }
+
+    @Inject(method = "drawProgress", at = @At("HEAD"), cancellable = true, require = 1)
+    private void cnpcplus$drawItemObjectives(net.minecraft.client.gui.GuiGraphics graphics, CallbackInfo ci) {
+        if (cnpcplus$objectiveList == null) return;
+        int left = guiLeft + 142, top = guiTop;
         int color = noppes.npcs.client.CustomNpcResourceListener.DefaultTextColor;
         var font = net.minecraft.client.Minecraft.getInstance().font;
         graphics.drawString(font, net.minecraft.network.chat.Component.translatable("quest.objectives").append(":"),
-                left, top + 132, color, false);
-        graphics.fill(left, top + 142, left + 170, top + 143, 0xff606060);
-        int rowTop = top + 146;
-        graphics.enableScissor(left, rowTop, left + (objectives.length > 3 ? 166 : 170), top + 178);
-        for (int row = 0; row < 3; row++) {
-            int index = cnpcplus$craftObjectiveScroll + row;
-            if (index >= objectives.length) break;
-            graphics.drawString(font, net.minecraft.network.chat.Component.literal("- ")
-                    .append(objectives[index].getMCText()), left, rowTop + row * 10, color, false);
-        }
-        graphics.disableScissor();
-        if (objectives.length > 3) {
-            int trackHeight = 32;
-            int thumbHeight = Math.max(6, trackHeight * 3 / objectives.length);
-            int thumbTop = rowTop + (trackHeight - thumbHeight) * cnpcplus$craftObjectiveScroll
-                    / (objectives.length - 3);
-            graphics.fill(left + 167, rowTop, left + 170, rowTop + trackHeight, 0xff777777);
-            graphics.fill(left + 167, thumbTop, left + 170, thumbTop + thumbHeight, 0xff303030);
-        }
-        graphics.fill(left, top + 182, left + 170, top + 183, 0xff606060);
+                left, top + 130, color, false);
         String complete = selectedQuest.getNpcName();
         if (complete != null && !complete.isEmpty()) graphics.drawString(font,
                 net.minecraft.network.chat.Component.translatable("quest.completewith",
-                        net.minecraft.network.chat.Component.translatable(complete)), left, top + 186, color, false);
+                        net.minecraft.network.chat.Component.translatable(complete)), left, top + 182, color, false);
         ci.cancel();
     }
 

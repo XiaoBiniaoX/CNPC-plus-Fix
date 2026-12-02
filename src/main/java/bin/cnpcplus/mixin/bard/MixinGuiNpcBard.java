@@ -30,6 +30,8 @@ public class MixinGuiNpcBard {
     @Inject(method = "init", at = @At("TAIL"))
     private void cnpcplus$songPanel(CallbackInfo ci) {
         GuiNpcBard self = (GuiNpcBard) (Object) this;
+        self.getTextField(2).max = 4096;
+        self.getTextField(3).max = 4096;
         List<String[]> songs = SongListStore.get(this.job);
         if (songs == null) {
             songs = new ArrayList<>();

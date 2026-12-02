@@ -46,6 +46,7 @@ public final class ClonePreviewData {
         try {
             Path file = cloneFile(clones, tab, name);
             CompoundTag saved = readSaved(file.toFile());
+            boolean riders = !saved.getList("Passengers", Tag.TAG_COMPOUND).isEmpty();
             if (saved.contains("Passengers") && !saved.getString("id").startsWith("customnpcs:")) {
                 var candidates = new java.util.ArrayList<CompoundTag>();
                 candidates.add(saved);
@@ -55,11 +56,19 @@ public final class ClonePreviewData {
                     if (member.getString("id").startsWith("customnpcs:")) { saved = member; break; }
                     for (Tag child : member.getList("Passengers", Tag.TAG_COMPOUND)) candidates.add((CompoundTag) child);
                 }
-                if (saved == null) return new byte[0];
+            }
+            if (saved == null || saved.contains("id", Tag.TAG_STRING) && !saved.getString("id").startsWith("customnpcs:")) {
+                CompoundTag metadata = new CompoundTag();
+                metadata.putBoolean("CNPCPlusPreviewUnavailable", true);
+                metadata.putBoolean("CNPCPlusHasRiders", riders);
+                return encode(metadata);
             }
             NpcDataExternalStore.INVENTORY.readPreview(saved, world);
             NpcDataExternalStore.MODEL.readPreview(saved, world);
-            return encode(snapshot(saved));
+            CompoundTag snapshot = snapshot(saved);
+            snapshot.put("CNPCPlusPreviewExtensions", top.cnpcplus.api.preview.ClonePreviewApi.snapshot(saved, world));
+            snapshot.putBoolean("CNPCPlusHasRiders", riders);
+            return encode(snapshot);
         } catch (Exception | LinkageError e) {
             return new byte[0];
         }

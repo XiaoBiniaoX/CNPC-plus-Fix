@@ -5,6 +5,8 @@ import net.minecraft.nbt.CompoundTag;
 import noppes.npcs.client.gui.GuiNpcMobSpawner;
 import noppes.npcs.client.gui.util.GuiNPCInterface;
 import noppes.npcs.shared.client.gui.components.GuiCustomScrollNop;
+import noppes.npcs.shared.client.gui.components.GuiButtonNop;
+import noppes.npcs.shared.client.gui.components.GuiLabel;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -18,7 +20,31 @@ public abstract class MixinGuiMobSpawnerPreview extends GuiNPCInterface implemen
     @Unique private ClonePreview cnpcplus$preview;
     @Override public ClonePreview cnpcplus$clonePreview() { return cnpcplus$preview; }
     @Inject(method = "init", at = @At("TAIL"), require = 1)
-    private void cnpcplus$init(CallbackInfo ci) { if (cnpcplus$preview == null) cnpcplus$preview = new ClonePreview(); else cnpcplus$preview.clear(); }
+    private void cnpcplus$init(CallbackInfo ci) {
+        if (cnpcplus$preview == null) cnpcplus$preview = new ClonePreview(); else cnpcplus$preview.clear();
+        addLabel(new GuiLabel(90, "cnpcplus.clone.copyRiders", guiLeft + 171, guiTop + 57));
+        addButton(new GuiButtonNop(this, 90, guiLeft + 171, guiTop + 70, 80, 20,
+                new String[]{"gui.no", "gui.yes"}, top.cnpcplus.clone.CloneMounts.copyRiders(player.getMainHandItem()) ? 1 : 0));
+        addButton(new GuiButtonNop(this, 91, guiLeft + 171, guiTop + 95, 80, 20, "cnpcplus.clone.copyAndEdit"));
+        getButton(91).setEnabled(showingClones != 1 && !CloneEditorClient.isPending(this));
+    }
+    @Inject(method = "buttonEvent", at = @At("HEAD"), cancellable = true, require = 1)
+    private void cnpcplus$toggleRiders(GuiButtonNop button, CallbackInfo ci) {
+        if (button.id == 91) {
+            ci.cancel();
+            String name = showingClones == 1 || scroll == null ? null : scroll.getSelected();
+            if (name != null) {
+                CloneEditorClient.begin(this, showingClones == 2, false, activeTab, name, null);
+                getButton(91).setEnabled(!CloneEditorClient.isPending(this));
+            }
+            return;
+        }
+        if (button.id != 90) return;
+        boolean enabled = button.getValue() == 1;
+        top.cnpcplus.clone.CloneMounts.setCopyRiders(player.getMainHandItem(), enabled);
+        top.cnpcplus.wand.network.WandNpcPacket.setCopyRiders(enabled);
+        ci.cancel();
+    }
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
         super.render(g, mx, my, partial);
         if (cnpcplus$preview == null) return;

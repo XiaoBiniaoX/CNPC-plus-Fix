@@ -55,6 +55,7 @@ public abstract class MixinServerCloneControllerOverwrite {
             var file = directory.resolve(name + ".json");
             var temp = Files.createTempFile(directory, "cnpcplus-clone-", ".tmp");
             CompoundTag saved = compound.copy();
+            saved.remove(top.cnpcplus.clone.CloneMounts.SOURCE);
             try {
                 NBTJsonUtil.SaveFile(temp.toFile(), saved);
                 if (!ClonePreviewData.readSaved(temp.toFile()).equals(saved)) throw new java.io.IOException("clone verification failed");

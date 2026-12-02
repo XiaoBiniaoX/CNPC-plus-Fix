@@ -48,10 +48,9 @@ public class MixinJobBardDelete {
         if (!self.npc.isClientSide()) return;
         MusicController c = MusicController.Instance;
         if (self.npc.isDeadOrDying() || self.npc.isKilled()) {
-            if (c != null && c.playingEntity == self.npc) {
-                c.stopMusic();
-                BardRangeGuard.forget();
-            }
+            if (c != null && c.playing != null
+                    && (c.playingEntity == self.npc || BardRangeGuard.ownsCurrentTrack(c, self))) c.stopMusic();
+            BardRangeGuard.forget(self);
             ci.cancel();
             return;
         }

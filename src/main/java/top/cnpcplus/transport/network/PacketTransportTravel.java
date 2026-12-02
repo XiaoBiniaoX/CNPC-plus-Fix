@@ -62,7 +62,6 @@ public record PacketTransportTravel(int npcId, int targetId, CompoundTag agreedF
             player.sendSystemMessage(Component.translatable("cnpcplus.transporter.fare.missing"));
             return;
         }
-        if (player.getServer().getLevel(target.dimension) == null) return;
         var use = new RoleEvent.TransporterUseEvent(player, npc.wrappedNPC, target);
         if (EventHooks.onNPCRole(npc, use)) return;
         if (!TransportFare.pay(player.getInventory(), costs, true)) {

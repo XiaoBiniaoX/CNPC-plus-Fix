@@ -15,6 +15,7 @@ import noppes.npcs.CustomNpcsPermissions;
 import noppes.npcs.controllers.ServerCloneController;
 import noppes.npcs.controllers.data.PlayerData;
 import noppes.npcs.entity.EntityNPCInterface;
+import top.cnpcplus.clone.CloneMounts;
 
 /** Server captures an authorized, loaded NPC. No client NBT, entity creation or file path accepted. */
 public record WandNpcPacket(int entityId, long request, boolean copying, boolean toggleFreeze) implements CustomPacketPayload {
@@ -37,7 +38,7 @@ public record WandNpcPacket(int entityId, long request, boolean copying, boolean
                 if (!(player.level().getEntity(p.entityId) instanceof EntityNPCInterface npc) || npc.isRemoved()) return;
                 if (p.copying) {
                     if (tool != CustomItems.cloner || !CustomNpcsPermissions.hasPermission(player, CustomNpcsPermissions.NPC_CLONE)) return;
-                    CompoundTag captured = top.cnpcplus.clone.CloneMounts.capture(npc);
+                    CompoundTag captured = CloneMounts.captureForEditor(npc, CloneMounts.copyRiders(player.getMainHandItem()));
                     ServerCloneController.Instance.cleanTags(captured);
                     PlayerData.get(player).cloned = captured.copy(); snapshot = captured;
                 } else {
@@ -49,7 +50,14 @@ public record WandNpcPacket(int entityId, long request, boolean copying, boolean
                         player.serverLevel().players().forEach(WandNpcPacket::sendFreezeState);
                     }
                     snapshot = npc.writeSpawnData().copy();
+                    snapshot.putBoolean("CNPCPlusHasRiders", !npc.getPassengers().isEmpty() || npc.getVehicle() != null);
                     snapshot.putString("CNPCPlusPreviewType", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(npc.getType()).toString());
+                    if (top.cnpcplus.api.preview.ClonePreviewApi.hasProviders()) {
+                        CompoundTag saved = npc.saveWithoutId(new CompoundTag());
+                        saved.remove("Passengers");
+                        saved.putString("id", snapshot.getString("CNPCPlusPreviewType"));
+                        snapshot.put("CNPCPlusPreviewExtensions", top.cnpcplus.api.preview.ClonePreviewApi.snapshot(saved, CustomNpcs.getLevelSaveDirectory()));
+                    }
                 }
             } catch (Exception e) { org.slf4j.LoggerFactory.getLogger("cnpcplus").error("[wand] NPC snapshot failed", e); }
             finally {
@@ -57,6 +65,45 @@ public record WandNpcPacket(int entityId, long request, boolean copying, boolean
                     PacketDistributor.sendToPlayer(player, new Snapshot(p.entityId, p.request, p.copying, snapshot));
             }
         });
+    }
+    public static void setCopyRiders(boolean enabled) { setCopyRiders(enabled, 0); }
+    public static void setCopyRiders(boolean enabled, long request) {
+        PacketDistributor.sendToServer(new CopyRiders(enabled, request));
+    }
+    public record CopyRiders(boolean enabled, long request) implements CustomPacketPayload {
+        public static final Type<CopyRiders> TYPE = new Type<>(ResourceLocation.parse("cnpcplus:clone_riders"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, CopyRiders> STREAM_CODEC = StreamCodec.of(
+                (buf, p) -> { buf.writeBoolean(p.enabled); buf.writeLong(p.request); },
+                buf -> new CopyRiders(buf.readBoolean(), buf.readLong()));
+        @Override public Type<CopyRiders> type() { return TYPE; }
+        public static void handle(CopyRiders p, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                if (!(context.player() instanceof ServerPlayer player)) return;
+                CompoundTag captured = null;
+                try {
+                    if (player.getMainHandItem().getItem() != CustomItems.cloner
+                            || !CustomNpcsPermissions.hasPermission(player, CustomNpcsPermissions.NPC_GUI)
+                            || !CustomNpcsPermissions.hasPermission(player, CustomNpcsPermissions.NPC_CLONE)
+                            || CustomNpcs.OpsOnly && !player.server.getPlayerList().isOp(player.getGameProfile())) return;
+                    CloneMounts.setCopyRiders(player.getMainHandItem(), p.enabled);
+                    player.inventoryMenu.broadcastChanges();
+                    if (p.request == 0) return;
+                    var previous = PlayerData.get(player).cloned;
+                    var source = previous == null ? new CompoundTag() : previous.getCompound(CloneMounts.SOURCE);
+                    var entity = player.level().getEntity(source.getInt("Id"));
+                    if (entity != null && !entity.isRemoved() && source.hasUUID("UUID") && source.getUUID("UUID").equals(entity.getUUID())) {
+                        captured = CloneMounts.captureForEditor(entity, p.enabled);
+                        ServerCloneController.Instance.cleanTags(captured);
+                        PlayerData.get(player).cloned = captured.copy();
+                    }
+                } catch (java.io.IOException | RuntimeException error) {
+                    org.slf4j.LoggerFactory.getLogger("cnpcplus").error("[clone] recapture failed", error);
+                } finally {
+                    if (p.request != 0 && NetworkRegistry.hasChannel(player.connection, Snapshot.TYPE.id()))
+                        PacketDistributor.sendToPlayer(player, new Snapshot(-1, p.request, true, captured));
+                }
+            });
+        }
     }
     public static void sendFreezeState(ServerPlayer player) {
         if (player.getMainHandItem().getItem() != CustomItems.wand

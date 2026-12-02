@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -12,6 +13,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import noppes.npcs.controllers.ServerCloneController;
 import noppes.npcs.entity.EntityNPCInterface;
@@ -19,7 +22,43 @@ import top.cnpcplus.persist.NpcDataExternalStore;
 
 /** Native Passengers snapshots for copying and both clone-spawning tools. */
 public final class CloneMounts {
+    public static final String COPY_RIDERS = "CNPCPlusCopyRiders";
+    public static final String SOURCE = "CNPCPlusCloneSource";
     private CloneMounts() {}
+
+    public static boolean copyRiders(ItemStack tool) {
+        CompoundTag data = tool.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return !data.contains(COPY_RIDERS) || data.getBoolean(COPY_RIDERS);
+    }
+
+    public static void setCopyRiders(ItemStack tool, boolean enabled) {
+        CustomData.update(DataComponents.CUSTOM_DATA, tool, tag -> tag.putBoolean(COPY_RIDERS, enabled));
+    }
+
+    /** Transient editor identity, stripped at the native clone save boundaries. */
+    public static CompoundTag captureForEditor(Entity selected, boolean riders) throws IOException {
+        CompoundTag tag = capture(selected, riders);
+        CompoundTag source = new CompoundTag();
+        source.putInt("Id", selected.getId());
+        source.putUUID("UUID", selected.getUUID());
+        source.putBoolean("Riders", riders);
+        tag.put(SOURCE, source);
+        return tag;
+    }
+
+    public static CompoundTag capture(Entity selected, boolean riders) throws IOException {
+        if (riders) return capture(selected);
+        if (selected instanceof Player || selected.isRemoved()) throw new IOException("无法复制玩家或已移除实体");
+        CompoundTag tag = new CompoundTag();
+        if (!selected.saveAsPassenger(tag)) throw new IOException("实体无法保存，未复制");
+        tag.remove("Passengers");
+        tag.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(selected.getType()).toString());
+        members(tag);
+        if (!NpcDataExternalStore.makeAllPortable(tag)) throw new IOException("外置数据无法读取，保留原克隆");
+        checkSize(tag);
+        return tag;
+    }
+
     public static CompoundTag capture(Entity selected) throws IOException {
         Entity root = selected;
         var selectedChain = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Entity, Boolean>());

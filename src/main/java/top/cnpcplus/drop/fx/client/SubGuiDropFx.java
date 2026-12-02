@@ -163,9 +163,6 @@ public class SubGuiDropFx extends GuiBasic implements ITextfieldListener {
         }
     }
 
-    /** 233d-UI9：子界面关闭路径打点（完成写回 vs 取消/ESC 丢弃——「落盘无星」操作链排查）。 */
-    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("cnpcplus");
-
     private final Consumer<List<DropFxConfig>> sink;
     /** 仅投掷物入口传入，掉落/死亡编辑页不出现跟随选项。 */
     private final Consumer<Boolean> followSink;
@@ -596,11 +593,6 @@ public class SubGuiDropFx extends GuiBasic implements ITextfieldListener {
     @Override
     public void save() {
         if (this.cancelled || this.sink == null) {
-            // 233d-UI9 打点（「点了保存/预览是星」但落盘无星排查）：取消/ESC=改动整体丢弃，
-            // 与父界面「特效写回内存/配方保存」日志三段对读=用户操作链一目了然
-            if (this.cancelled) {
-                LOGGER.debug("[drop-fx] 子界面关闭 cancelled=true——本次编辑丢弃（未写回父内存）");
-            }
             return;
         }
         List<DropFxConfig> result = new ArrayList<>();

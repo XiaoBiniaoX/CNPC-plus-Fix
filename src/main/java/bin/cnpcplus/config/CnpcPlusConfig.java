@@ -69,6 +69,13 @@ public class CnpcPlusConfig {
             )
             .defineInRange("bardVolume", 1.0, 0.0, 1.0);
 
+    public static final ModConfigSpec.BooleanValue BARD_WAND_RANGE = BUILDER
+            .comment(
+                "编辑者手持魔杖时显示吟游诗人的开始/停止范围网格（默认 true）",
+                "使用 CNPCplus 安全后处理；修改范围输入框时即时预览"
+            )
+            .define("吟游诗人魔杖可视范围", true);
+
     public static final ModConfigSpec.IntValue BARD_WATCHDOG_SECONDS = BUILDER
             .comment(
                 "吟游诗人看门狗时长（秒，默认300=5分钟）",

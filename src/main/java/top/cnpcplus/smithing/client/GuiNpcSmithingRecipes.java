@@ -52,8 +52,6 @@ public class GuiNpcSmithingRecipes extends GuiContainerNPCInterface2<ContainerSm
     private String selectedName = null;
     private int selectedId = -1;
 
-    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("cnpcplus");
-
     private static final int BTN_NEW = 3;
     private static final int BTN_REMOVE = 4;
     private static final int BTN_SAVE = 2;
@@ -264,9 +262,6 @@ public class GuiNpcSmithingRecipes extends GuiContainerNPCInterface2<ContainerSm
                 || !this.container.getAddition().isEmpty();
         if (!anyInput || this.container.getOutput().isEmpty()) {
             this.notice = Component.translatable("cnpcplus.smithing.need4").getString();
-            LOGGER.debug("[smithing] 保存被客户端预检拦截: t={} b={} a={} r={} (规则=输入至少一且结果必放)",
-                    !this.container.getTemplate().isEmpty(), !this.container.getBase().isEmpty(),
-                    !this.container.getAddition().isEmpty(), !this.container.getOutput().isEmpty());
             return;
         }
         this.notice = null;

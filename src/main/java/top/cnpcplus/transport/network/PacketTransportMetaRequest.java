@@ -96,6 +96,9 @@ public class PacketTransportMetaRequest implements CustomPacketPayload {
         CompoundTag t = new CompoundTag();
         TransportVisualMeta m = (TransportVisualMeta) (Object) loc;
         t.putInt("Id", loc.id);
+        t.putInt("PosX", loc.pos.getX());
+        t.putInt("PosY", loc.pos.getY());
+        t.putInt("PosZ", loc.pos.getZ());
         t.put(top.cnpcplus.transport.TransportFare.KEY, m.cnpcplus$getFare().copy());
         t.putString(TransportKeys.NAME, loc.name);
         t.putString("Icon", m.cnpcplus$getIcon());

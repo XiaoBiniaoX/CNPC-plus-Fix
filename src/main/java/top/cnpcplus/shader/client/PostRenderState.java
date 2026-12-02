@@ -13,7 +13,7 @@ import top.cnpcplus.mixin.ShaderBlendModeAccess;
 import static org.lwjgl.opengl.GL33C.*;
 
 /** Owns the state required by full-screen PostChain passes and target allocation. */
-final class PostRenderState implements AutoCloseable {
+public final class PostRenderState implements AutoCloseable {
     private final RenderTarget main;
     private final int draw = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING), read = glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
     private final int program = glGetInteger(GL_CURRENT_PROGRAM), activeTexture = glGetInteger(GL_ACTIVE_TEXTURE);
@@ -37,7 +37,7 @@ final class PostRenderState implements AutoCloseable {
     private final int[] shaderTextures = new int[12];
     private EffectInstance effect;
 
-    PostRenderState(RenderTarget main) {
+    public PostRenderState(RenderTarget main) {
         this.main = main;
         glGetIntegerv(GL_VIEWPORT, viewport);
         glGetIntegerv(GL_SCISSOR_BOX, scissorBox);
@@ -97,7 +97,7 @@ final class PostRenderState implements AutoCloseable {
         BufferUploader.invalidate();
     }
 
-    void beforeDraw() {
+    public void beforeDraw() {
         BufferUploader.invalidate();
         RenderSystem.disableDepthTest();
         glDisable(GL_DEPTH_TEST);
@@ -112,6 +112,18 @@ final class PostRenderState implements AutoCloseable {
         boolean cached = GlStateManager._getActiveTexture() == unit;
         RenderSystem.activeTexture(unit);
         if (cached) glActiveTexture(unit);
+    }
+
+    public void restoreScissor() {
+        if (scissor) RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]); else RenderSystem.disableScissor();
+        if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    }
+
+    public void restoreDestination() {
+        if (draw == main.frameBufferId) main.bindWrite(false);
+        GlStateManager._glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+        GlStateManager._glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+        RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
     }
 
     @Override public void close() {
@@ -145,8 +157,7 @@ final class PostRenderState implements AutoCloseable {
         if (depthClamp) glEnable(GL_DEPTH_CLAMP); else glDisable(GL_DEPTH_CLAMP);
         RenderSystem.colorMask(colorMask[0] != 0, colorMask[1] != 0, colorMask[2] != 0, colorMask[3] != 0);
         glColorMask(colorMask[0] != 0, colorMask[1] != 0, colorMask[2] != 0, colorMask[3] != 0);
-        if (scissor) RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]); else RenderSystem.disableScissor();
-        if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+        restoreScissor();
         RenderSystem.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
         GlStateManager._clearDepth(clearDepth);
         RenderSystem.setTextureMatrix(textureMatrix);
@@ -156,9 +167,6 @@ final class PostRenderState implements AutoCloseable {
         // Element bindings belong to a VAO; binding one with VAO 0 is invalid in core GL.
         if (vao != 0) GlStateManager._glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, elementBuffer);
         // At the late GameRenderer hook this also restores Oculus's main-target listener.
-        if (draw == main.frameBufferId) main.bindWrite(false);
-        GlStateManager._glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
-        GlStateManager._glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
-        RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+        restoreDestination();
     }
 }

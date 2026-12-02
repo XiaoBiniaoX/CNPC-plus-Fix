@@ -30,8 +30,6 @@ public record PacketAnvilRemove(int id) implements CustomPacketPayload {
                 LOGGER.debug("[anvil] Remove终止: Registry无此id={}", packet.id);
                 return;
             }
-            // 233d-UI9 日志清理：info→debug（默认不输出，只留 error 级）
-            LOGGER.debug("[anvil] 配方删除 id={}", packet.id);
             // 一人删除全服生效：全员同步（配方生效在服务端事件直查 Registry，删了自然查不到）
             AnvilRecipeRegistry.syncToPlayers(sender.server);
         });

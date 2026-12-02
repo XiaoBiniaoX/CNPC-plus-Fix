@@ -44,6 +44,7 @@ public class CnpcPlus {
         SmithingSerializers.register(modEventBus);
         NeoForge.EVENT_BUS.register(RecipeGlobalBootstrap.class);
         NeoForge.EVENT_BUS.register(top.cnpcplus.shader.ShaderController.class);
+        NeoForge.EVENT_BUS.register(top.cnpcplus.clone.CloneEditorPacket.class);
         NeoForge.EVENT_BUS.register(SmeltingRecipeBootstrap.class);
         NeoForge.EVENT_BUS.register(AnvilCraftHandler.class);
         NeoForge.EVENT_BUS.register(AnvilRecipeRegistry.class);

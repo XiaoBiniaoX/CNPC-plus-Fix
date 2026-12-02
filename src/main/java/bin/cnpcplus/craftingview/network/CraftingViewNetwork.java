@@ -69,6 +69,16 @@ public final class CraftingViewNetwork {
         registrar.playToClient(top.cnpcplus.station.StationPacket.Sync.TYPE, top.cnpcplus.station.StationPacket.Sync.STREAM_CODEC, top.cnpcplus.station.StationPacket.Sync::handle);
         registrar.playToServer(top.cnpcplus.wand.network.WandNpcPacket.TYPE,
                 top.cnpcplus.wand.network.WandNpcPacket.STREAM_CODEC, top.cnpcplus.wand.network.WandNpcPacket::handle);
+        registrar.playToServer(top.cnpcplus.clone.CloneEditorPacket.TYPE,
+                top.cnpcplus.clone.CloneEditorPacket.STREAM_CODEC, top.cnpcplus.clone.CloneEditorPacket::handle);
+        registrar.playToServer(top.cnpcplus.clone.CloneEditorPacket.Close.TYPE,
+                top.cnpcplus.clone.CloneEditorPacket.Close.STREAM_CODEC, top.cnpcplus.clone.CloneEditorPacket.Close::handle);
+        registrar.playToClient(top.cnpcplus.clone.CloneEditorPacket.Reply.TYPE,
+                top.cnpcplus.clone.CloneEditorPacket.Reply.STREAM_CODEC, top.cnpcplus.clone.CloneEditorPacket.Reply::handle);
+        registrar.playToClient(top.cnpcplus.clone.CloneEditorPacket.Page.TYPE,
+                top.cnpcplus.clone.CloneEditorPacket.Page.STREAM_CODEC, top.cnpcplus.clone.CloneEditorPacket.Page::handle);
+        registrar.playToServer(top.cnpcplus.wand.network.WandNpcPacket.CopyRiders.TYPE,
+                top.cnpcplus.wand.network.WandNpcPacket.CopyRiders.STREAM_CODEC, top.cnpcplus.wand.network.WandNpcPacket.CopyRiders::handle);
         registrar.playToClient(top.cnpcplus.wand.network.WandNpcPacket.Snapshot.TYPE,
                 top.cnpcplus.wand.network.WandNpcPacket.Snapshot.STREAM_CODEC, top.cnpcplus.wand.network.WandNpcPacket.Snapshot::handle);
         registrar.playToClient(top.cnpcplus.wand.network.WandNpcPacket.FreezeState.TYPE,

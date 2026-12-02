@@ -58,8 +58,6 @@ public class GuiNpcAnvilRecipes extends GuiContainerNPCInterface2<ContainerAnvil
     private String selectedName = null;
     private int selectedId = -1;
 
-    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("cnpcplus");
-
     private static final int BTN_NEW = 3;
     private static final int BTN_REMOVE = 4;
     private static final int BTN_SAVE = 2;
@@ -301,9 +299,6 @@ public class GuiNpcAnvilRecipes extends GuiContainerNPCInterface2<ContainerAnvil
         if (this.container.getInputA().isEmpty() || this.container.getInputB().isEmpty()
                 || this.container.getOutput().isEmpty()) {
             this.notice = Component.translatable("cnpcplus.anvil.need").getString();
-            LOGGER.debug("[anvil] 保存被客户端预检拦截: a={} b={} r={} (规则=A/B/结果全必放)",
-                    !this.container.getInputA().isEmpty(), !this.container.getInputB().isEmpty(),
-                    !this.container.getOutput().isEmpty());
             return;
         }
         this.notice = null;

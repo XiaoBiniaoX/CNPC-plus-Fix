@@ -112,7 +112,8 @@ public final class ClientShaders {
         }
     }
     public static boolean unload(String id) {
-        if (CONTROLLER.isActive(id) || OBJECTS.values().stream().anyMatch(c -> c.isActive(id))) return false;
+        if (CONTROLLER.isActive(id) || bin.cnpcplus.bard.client.BardRangeOverlay.isActive(id)
+                || OBJECTS.values().stream().anyMatch(c -> c.isActive(id))) return false;
         Gpu gpu = LOADED.remove(id); if (gpu == null) return false; RETIRED.add(gpu); return true;
     }
     public static boolean reload(String id) {
@@ -156,6 +157,7 @@ public final class ClientShaders {
         } catch (RuntimeException e) { org.slf4j.LoggerFactory.getLogger("cnpcplus").error("[shader] receive", e); }
     }
     public static void clear() {
+        bin.cnpcplus.bard.client.BardRangeOverlay.clear();
         CONTROLLER.instances.clear(); OBJECTS.clear(); RETIRED.addAll(LOADED.values()); LOADED.clear();
         SAMPLER_RESOURCES.clear();
         resetPostResources = true; currentPost = null; world = null;
@@ -189,6 +191,14 @@ public final class ClientShaders {
 
     private static List<ShaderInstance> postInstances() {
         List<ShaderInstance> instances = null;
+        for (ShaderInstance preview : bin.cnpcplus.bard.client.BardRangeOverlay.instances()) {
+            if (!preview.isActive()) continue;
+            if (FAILED.contains(preview.getId())) fail(preview, "GPU resource loading failed");
+            else {
+                if (instances == null) instances = new ArrayList<>();
+                instances.add(preview);
+            }
+        }
         for (ShaderInstance instance : CONTROLLER.instances.values()) {
             if (!instance.isActive()) continue;
             if (FAILED.contains(instance.getId())) {

@@ -39,6 +39,7 @@ public final class BardRangeGuard {
     private static volatile boolean loopStreamer = true;
     private static volatile boolean loopEnabled = false;
     private static volatile int loopMaxRange = 64;
+    private static volatile EntityNPCInterface loopOwner;
     private static volatile double loopX = 0.0;
     private static volatile double loopY = 0.0;
     private static volatile double loopZ = 0.0;
@@ -50,21 +51,42 @@ public final class BardRangeGuard {
             return;
         }
         EntityNPCInterface npc = bard.npc;
+        if (npc == null) {
+            forget();
+            return;
+        }
         loopSong = song;
         loopStreamer = bard.isStreamer;
         loopEnabled = bard.isLooping;
         loopMaxRange = bard.maxRange;
-        if (npc != null) {
-            loopX = npc.getX();
-            loopY = npc.getY();
-            loopZ = npc.getZ();
-        }
+        loopOwner = npc;
+        loopX = npc.getX();
+        loopY = npc.getY();
+        loopZ = npc.getZ();
     }
 
     /** 清账。音乐被正常停止（切歌、走出停止距离、诗人死亡）时调用。 */
     public static void forget() {
         loopSong = "";
         loopEnabled = false;
+        loopOwner = null;
+    }
+
+    /** Whether this bard owns the current sound, including a loop restarted on the player. */
+    public static boolean ownsCurrentTrack(MusicController c, JobBard bard) {
+        return bard != null && bard.npc != null && loopOwner == bard.npc && isRememberedTrack(c);
+    }
+
+    /** Clear only this bard's remembered loop, leaving a newer bard's track alone. */
+    public static void forget(JobBard bard) {
+        if (bard != null && bard.npc != null && loopOwner == bard.npc) forget();
+    }
+
+    private static boolean isRememberedTrack(MusicController c) {
+        if (c == null || c.playing == null || loopOwner == null || c.playingResource == null
+                || !loopSong.equals(c.playingResource.toString())) return false;
+        Entity source = c.playingEntity;
+        return source == loopOwner || source == Minecraft.getInstance().player;
     }
 
     /** 取出当前正在播放的音乐所属的吟游诗人职业，非诗人来源返回 null。 */
@@ -106,7 +128,13 @@ public final class BardRangeGuard {
      */
     public static boolean shouldStop(MusicController c) {
         JobBard bard = bardOf(c);
-        if (bard == null) return false;
+        if (bard == null) {
+            // A loop restart uses the player as its sound source, so bardOf() can no longer
+            // identify the owner. Keep death cleanup tied to the original bard snapshot.
+            EntityNPCInterface owner = loopOwner;
+            return owner != null && isRememberedTrack(c)
+                    && (owner.isDeadOrDying() || owner.isKilled());
+        }
 
         // 死亡必须停歌；普通区块卸载不能按 isRemoved/isAlive 误判为死亡。
         if (bard.npc.isDeadOrDying() || bard.npc.isKilled()) return true;
@@ -133,6 +161,11 @@ public final class BardRangeGuard {
     public static String shouldRestart(boolean active) {
         if (active) return null;
         if (!loopEnabled) return null;
+        EntityNPCInterface owner = loopOwner;
+        if (owner == null || owner.isDeadOrDying() || owner.isKilled()) {
+            forget();
+            return null;
+        }
         String song = loopSong;
         if (song.isEmpty()) return null;
         // 玩家还在范围内时交给 aiStep 走正常的歌单切歌逻辑，避免和它抢。

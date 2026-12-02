@@ -2,6 +2,8 @@ package top.cnpcplus.transport;
 
 /** 传送点扩展 NBT 键与图片模式常量。键名与 TransportLocation 原生键不冲突。 */
 public final class TransportKeys {
+    /** This editor session explicitly changed XYZ; not a persisted property of a transport point. */
+    public static final String CUSTOM_POSITION = "CnpcPlusCustomPosition";
     private TransportKeys() {}
 
     public static final String ICON = "Icon";

@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 import noppes.npcs.CustomNpcs;
 import noppes.npcs.entity.EntityNPCInterface;
 import noppes.npcs.shared.client.gui.components.GuiBasic;
-import top.cnpcplus.client.gui.SafeEntityPreview;
+import top.cnpcplus.api.preview.ClientClonePreviewApi;
 import top.cnpcplus.clone.ClonePreviewData;
 import top.cnpcplus.clone.ClonePreviewPacket;
 import top.cnpcplus.text.client.PlayerTextPreview;
@@ -27,14 +27,18 @@ public final class ClonePreview {
     private String name;
     private long request, changed;
     private boolean started, failed;
+    private Boolean riders;
     private ClientLevel level;
     private LocalPlayer player;
     private Future<byte[]> local;
     private EntityNPCInterface npc;
+    private ClientClonePreviewApi.Preview model;
     public ClonePreview() { this(0); }
     public ClonePreview(int slot) { this.slot = slot; }
     public void clear() {
         if (local != null) local.cancel(false);
+        if (model != null) model.close();
+        model = null; riders = null;
         local = null; npc = null; name = null; mode = -1; request = 0; level = null; player = null; started = failed = false;
     }
     public void select(int source, int selectedTab, String selectedName) {
@@ -66,21 +70,32 @@ public final class ClonePreview {
         if (started && npc == null && System.nanoTime() - changed > TimeUnit.SECONDS.toNanos(6)) {
             request = 0; if (local != null) local.cancel(false); local = null; failed = true;
         }
+        var hint = riders == null ? null : Component.translatable(riders ? "cnpcplus.clone.ridersYes" : "cnpcplus.clone.ridersNo");
+        int hintHeight = hint == null ? 0 : mc.font.split(hint, width - 6).size() * mc.font.lineHeight + 4;
+        int modelHeight = height - hintHeight;
+        if (hint != null) g.drawWordWrap(mc.font, hint, x + 3, y + modelHeight + 2, width - 6, 0xFF35D6E8);
         if (npc == null) {
             g.drawWordWrap(mc.font, Component.translatable(failed ? "cnpcplus.clone.previewUnavailable" : "cnpcplus.clone.previewLoading"), x + 4, y + 4, width - 8, 0xFFE0E0E0);
             return;
         }
-        g.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
+        g.enableScissor(x + 1, y + 1, x + width - 1, y + modelHeight - 1);
         try {
-            float zoom = Math.min(height / 72f, width / 55f);
-            if (!SafeEntityPreview.nativeDisplay(g, npc, width / 2, height - 8, zoom, 180, 0, 0, x, y, false, false)) { npc = null; failed = true; }
+            if (!model.render(new ClientClonePreviewApi.View(g, x, y, width, modelHeight, 180))) {
+                model.close(); model = null; npc = null; failed = true;
+            }
         } finally { g.disableScissor(); }
     }
     public boolean receive(int selectedTab, String selectedName, long nonce, byte[] bytes) {
         var mc = Minecraft.getInstance();
         if (request == 0 || request != nonce || tab != selectedTab || !Objects.equals(name, selectedName) || level != mc.level || player != mc.player) return false;
         request = 0;
-        try { var data = ClonePreviewData.decode(bytes); npc = data == null ? null : PlayerTextPreview.npc(data); failed = npc == null; }
+        try {
+            var data = ClonePreviewData.decode(bytes);
+            riders = data == null ? null : data.getBoolean("CNPCPlusHasRiders");
+            npc = data == null || data.getBoolean("CNPCPlusPreviewUnavailable") ? null : PlayerTextPreview.npc(data);
+            model = npc == null ? null : ClientClonePreviewApi.prepare(npc, data);
+            failed = npc == null;
+        }
         catch (Exception | LinkageError e) { npc = null; failed = true; }
         return true;
     }

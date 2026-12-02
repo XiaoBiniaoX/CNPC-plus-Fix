@@ -94,8 +94,6 @@ public final class AnvilRecipeRegistry {
                 if (d.id < 0 || d.inputA.isEmpty() || d.inputB.isEmpty() || d.result.isEmpty()) continue;
                 map.put(d.id, d);
             }
-            // 233d-UI9 日志清理：info→debug（默认不输出；只留 error 级，排查时临时开 debug 即可）
-            LoggerFactory.getLogger("cnpcplus").debug("[anvil] 载入自定义铁砧配方 {} 条", map.size());
         } catch (Exception e) {
             LoggerFactory.getLogger("cnpcplus").error("读取自定义铁砧配方文件失败", e);
         }

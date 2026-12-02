@@ -72,12 +72,6 @@ public final class DropFxEngine {
         }
         DropFxInstance inst = new DropFxInstance(cx, cy, cz, fxs, level.getGameTime(), anchor);
         queue.add(inst);
-        // 233d-UI8：明细 particleId:[TYPE,…]——「出来是圆形」决定性日志：
-        // 合成那一刻实际播放的形状类型一目可见（与保存日志对读；UI9 降为 debug 默认不输出）
-        String fxsDetail = String.join(", ",
-                inst.fxs.stream().map(fx -> fx.summary()).toList());
-        LOGGER.debug("[drop-fx] 合成特效启动 configs={} pos=({},{},{}) dur={}t fxs=[{}]",
-                inst.fxs.size(), cx, cy, cz, inst.maxDuration, fxsDetail);
     }
 
     @SubscribeEvent

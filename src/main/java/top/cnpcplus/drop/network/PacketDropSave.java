@@ -69,14 +69,6 @@ public record PacketDropSave(CompoundTag data) implements CustomPacketPayload {
                 LOGGER.debug("[drop] Save拒绝: Registry写入失败 id={}", d.id);
                 return;
             }
-            // 233d-UI8：fxs 由「数量」改「明细 particleId:[TYPE,…]」——「出来是圆形/
-            // 音效没播放」决定性日志：保存那一刻配方里到底存了哪些形状一眼可见
-            // （233d-UI9 降为 debug：默认不输出，排查时开 cnpcplus debug 级即可）
-            String fxsDetail = String.join(", ",
-                    d.fxs.stream().map(fx -> fx.summary()).toList());
-            LOGGER.debug("[drop] 配方保存 id={} name={} inputs={} result={} soundId={} fxs={} (233d-UI8 明细；soundId 空=不播)",
-                    d.id, d.name, d.filledInputCount(), d.result.getCount() + "x" + d.result.getItem(),
-                    d.soundId, fxsDetail);
             // 一人创建全服可用：全员同步编辑列表（配方生效在 DropCraftHandler 直查 Registry）
             DropRecipeRegistry.syncToPlayers(sender.server);
         });

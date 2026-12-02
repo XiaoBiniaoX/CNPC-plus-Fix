@@ -17,7 +17,6 @@ public abstract class MixinEntityNPCTransportDelete {
     private void cnpcplus$deleteOwnedTransport(CallbackInfo ci) {
         EntityNPCInterface npc = (EntityNPCInterface) (Object) this;
         if (npc.isClientSide() || !(npc.role instanceof RoleTransporter role)) return;
-        TransportOwnership.claim(role);
         TransportLocation location = role.getLocation();
         if (location != null && TransportOwnership.owns(TransportOwnership.owner(location), npc.getUUID())) {
             TransportController.getInstance().removeLocation(location.id);

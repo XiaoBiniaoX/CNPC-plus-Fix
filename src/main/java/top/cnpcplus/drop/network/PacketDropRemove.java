@@ -33,7 +33,6 @@ public record PacketDropRemove(int id) implements CustomPacketPayload {
                         sender.getGameProfile().getName());
                 return;
             }
-            LOGGER.debug("[drop] 配方删除 id={}", packet.id);
             DropRecipeRegistry.syncToPlayers(sender.server);
         });
     }

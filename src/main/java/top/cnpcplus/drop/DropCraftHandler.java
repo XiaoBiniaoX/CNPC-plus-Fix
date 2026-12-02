@@ -10,7 +10,6 @@ import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -148,7 +147,6 @@ public final class DropCraftHandler {
             if (inputs.size() < 2) return any; //「重合」=同格 ≥2 个玩家丢出实体（用户要求2）
 
             CraftPlan plan = null;
-            List<Integer> matched = new ArrayList<>(); // 233d-UI8 诊断：本格全部命中配方 id
             for (DropRecipeData r : recipes) { // id 升序遍历，第一条命中即用（稳定优先级）
                 if (!boundOk(r, level, pos)) continue; // 233b：维度/坐标绑定过滤（空=不限）
                 List<ItemEntity> eligible = r.availability.hasOptions() ? inputs.stream().filter(e ->
@@ -156,16 +154,9 @@ public final class DropCraftHandler {
                                 e.getOwner() instanceof net.minecraft.world.entity.player.Player player ? player : null)).toList() : inputs;
                 CraftPlan p = CraftPlan.plan(eligible, r);
                 if (p == null) continue;
-                matched.add(r.id);
                 if (plan == null) plan = p; // 选用仍=第一条命中（id 升序，规则不变）
             }
             if (plan == null) return any;
-            // 233d-UI8 诊断（用户拍板授权日志）：同格命中多配方=「音效没绑/旧形状」
-            // 头号嫌疑（id 升序选中了更早的旧配方）。仅链首打印防刷屏。
-            if (matched.size() > 1 && chain == 0) {
-                LOGGER.debug("[drop] 同格命中多配方 ids={} 按id升序选用 id={} pos=({},{},{})",
-                        matched, plan.recipe.id, pos.getX(), pos.getY(), pos.getZ());
-            }
 
             // 233d-UI6 粒子锚点：消耗前先快照触发掉落物实体的当前位置
             // （链式循环中 trigger 实体可能已被 shrink/discard，必须先取
@@ -181,13 +172,6 @@ public final class DropCraftHandler {
             // 先判定后消耗：plan 已验证全部充足，这里只按计划扣减
             execute(level, pos, anchor, plan, owner);
             any = true;
-            // 允许日志（用户授权）：链式只打第一条防刷屏
-            if (chain == 0) {
-                LOGGER.debug("[drop] 合成触发 pos=({},{},{}) id={} name={} result={}",
-                        pos.getX(), pos.getY(), pos.getZ(),
-                        plan.recipe.id, plan.recipe.name,
-                        plan.output.getCount() + "x" + plan.output.getItem());
-            }
         }
         LOGGER.debug("[drop] 链式合成达到防御上限 pos=({},{},{})（配方疑似零消耗，已截断）",
                 pos.getX(), pos.getY(), pos.getZ());
@@ -249,9 +233,6 @@ public final class DropCraftHandler {
                         pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                         holder, net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 1.0F,
                         level.getRandom().nextLong());
-                // 233d-UI6 打点：音效确实发出（用户「绑定音效完全没有」排查）
-                LOGGER.debug("[drop] 播放合成音效 id={} pos=({},{},{})", snd,
-                        pos.getX(), pos.getY(), pos.getZ());
             } catch (RuntimeException e) {
                 LOGGER.debug("[drop] 音效 id 格式非法 {}", snd);
             }

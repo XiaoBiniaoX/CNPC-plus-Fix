@@ -52,8 +52,6 @@ public class GuiDropRecipes extends GuiContainerNPCInterface2<ContainerDropRecip
     private String selectedName = null;
     private int selectedId = -1;
 
-    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("cnpcplus");
-
     private static final int BTN_NEW = 3;
     private static final int BTN_REMOVE = 4;
     private static final int BTN_SAVE = 2;
@@ -88,11 +86,6 @@ public class GuiDropRecipes extends GuiContainerNPCInterface2<ContainerDropRecip
     public void applyFxCopy(java.util.List<top.cnpcplus.drop.fx.DropFxConfig> result) {
         this.fxFinal.clear();
         for (top.cnpcplus.drop.fx.DropFxConfig c : result) this.fxFinal.add(c.copy());
-        // 233d-UI9 打点（用户「点了保存/预览是星」但落盘无星排查）：
-        // 「确定」只写内存；与下方「配方保存」日志对读可一眼看出是否缺了保存那步
-        String detail = String.join(", ",
-                this.fxFinal.stream().map(fx -> fx.summary()).toList());
-        LOGGER.debug("[drop] 特效写回内存 fxs={} (未落盘——需点「保存」生效)", detail);
     }
 
     public GuiDropRecipes(ContainerDropRecipes container, Inventory inv, Component titleIn) {
@@ -322,8 +315,6 @@ public class GuiDropRecipes extends GuiContainerNPCInterface2<ContainerDropRecip
         }
         if (filled < 2 || this.container.getOutput().isEmpty()) {
             this.notice = Component.translatable("cnpcplus.drop.need").getString();
-            LOGGER.debug("[drop] 保存被客户端预检拦截: filled={} r={} (规则=输入≥2槽+结果必放)",
-                    filled, !this.container.getOutput().isEmpty());
             return;
         }
         this.notice = null;
@@ -349,12 +340,6 @@ public class GuiDropRecipes extends GuiContainerNPCInterface2<ContainerDropRecip
         if (d.name.length() > 64) d.name = d.name.substring(0, 64);
         this.selectedName = d.name;
         this.pendingSave = true;
-        // 233d-UI6 打点：音效绑定是否随本次保存落盘（用户「绑定音效完全没有」排查）
-        // 233d-UI8：fxs 由「数量」改「明细 particleId:[TYPE,…]」（客户端侧「出来是圆形」决定性日志）
-        String fxsDetail = String.join(", ",
-                d.fxs.stream().map(fx -> fx.summary()).toList());
-        LOGGER.debug("[drop] 配方保存 id={} name={} soundId={} fxs={} (音效未选=空串则合成不播)",
-                d.id, d.name, d.soundId, fxsDetail);
         PacketDistributor.sendToServer(new PacketDropSave(d.toMetadataNBT(minecraft.level.registryAccess())));
     }
 
@@ -382,10 +367,8 @@ public class GuiDropRecipes extends GuiContainerNPCInterface2<ContainerDropRecip
     public void subGuiClosed(net.minecraft.client.gui.screens.Screen subgui) {
         super.subGuiClosed(subgui);
         if (subgui instanceof GuiSoundSelection gss) {
-            // 233d-UI6：日志打点（用户「绑定音效完全没有」排查——选完未保存=只改内存）
             if (gss.selectedResource != null) {
                 this.soundId = gss.selectedResource.toString();
-                LOGGER.debug("[drop] 音效选择回传 soundId={} (未落盘——需点「保存」生效)", this.soundId);
             }
             // 一律重建：GuiIconToggleButton 点击时 displayValue 已翻转，
             // 取消选择（selectedResource=null）不重建会残留错误边框色

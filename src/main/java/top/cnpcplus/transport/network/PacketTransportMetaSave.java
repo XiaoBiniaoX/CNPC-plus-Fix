@@ -1,6 +1,8 @@
 package top.cnpcplus.transport.network;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -22,7 +24,7 @@ import top.cnpcplus.transport.TransportFare;
 
 /**
  * 客户端→服务端：保存传送面板编辑结果（面板样式 + 各传送点可视化键）。
- * 权限同 NPC_ADVANCED；按名定位本组传送点，写回后（disk=true）saveCategories() 落盘。
+ * 权限同 NPC_ADVANCED；按 ID 定位本组传送点，写回后（disk=true）saveCategories() 落盘。
  * 241n：编辑器每次改动都发本包（disk=false，内存即时生效→客户端不再"等一会儿"）；
  *      关闭编辑器时再发一次 disk=true 落盘；支持删除条目。
  */
@@ -134,6 +136,11 @@ public class PacketTransportMetaSave implements CustomPacketPayload {
                             .forEach(stack -> stack.setCount(Math.min(stack.getCount(), stack.getMaxStackSize())));
                     m.cnpcplus$setFare(TransportFare.save(fare.getBoolean("Enabled"), items, player.registryAccess()));
                     continue;
+                }
+                if (t.getBoolean(TransportKeys.CUSTOM_POSITION)
+                        && t.contains("PosX", Tag.TAG_INT) && t.contains("PosY", Tag.TAG_INT)
+                        && t.contains("PosZ", Tag.TAG_INT)) {
+                    target.pos = new BlockPos(t.getInt("PosX"), t.getInt("PosY"), t.getInt("PosZ"));
                 }
                 m.cnpcplus$setIcon(iconKey(t.getString(TransportKeys.ICON)));
                 m.cnpcplus$setIconSel(iconKey(t.getString(TransportKeys.ICON_SEL)));
