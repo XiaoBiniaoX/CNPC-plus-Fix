@@ -38,6 +38,7 @@ public final class BardRangeGuard {
     private static volatile String loopSong = "";
     private static volatile boolean loopStreamer = true;
     private static volatile boolean loopEnabled = false;
+    private static volatile boolean loopOffRange = false;
     private static volatile int loopMaxRange = 64;
     private static volatile EntityNPCInterface loopOwner;
     private static volatile double loopX = 0.0;
@@ -58,6 +59,7 @@ public final class BardRangeGuard {
         loopSong = song;
         loopStreamer = bard.isStreamer;
         loopEnabled = bard.isLooping;
+        loopOffRange = bard.hasOffRange;
         loopMaxRange = bard.maxRange;
         loopOwner = npc;
         loopX = npc.getX();
@@ -69,6 +71,7 @@ public final class BardRangeGuard {
     public static void forget() {
         loopSong = "";
         loopEnabled = false;
+        loopOffRange = false;
         loopOwner = null;
     }
 
@@ -124,16 +127,17 @@ public final class BardRangeGuard {
     /**
      * 判断当前正在播放的诗人音乐是否应该因为死亡或玩家走出 maxRange 而停止。
      *
-     * @return true 表示该停了；存活诗人在未勾选 hasOffRange 或开了循环时不因距离停歌
+     * @return true 表示该停了；未勾选 hasOffRange 时不因距离停歌
      */
     public static boolean shouldStop(MusicController c) {
         JobBard bard = bardOf(c);
         if (bard == null) {
             // A loop restart uses the player as its sound source, so bardOf() can no longer
-            // identify the owner. Keep death cleanup tied to the original bard snapshot.
+            // identify the owner. Keep death and configured range checks tied to its snapshot.
             EntityNPCInterface owner = loopOwner;
-            return owner != null && isRememberedTrack(c)
-                    && (owner.isDeadOrDying() || owner.isKilled());
+            if (owner == null || !isRememberedTrack(c)) return false;
+            return owner.isDeadOrDying() || owner.isKilled()
+                    || loopEnabled && loopOffRange && !playerInRememberedRange();
         }
 
         // 死亡必须停歌；普通区块卸载不能按 isRemoved/isAlive 误判为死亡。
@@ -141,9 +145,6 @@ public final class BardRangeGuard {
 
         // 用户没开「停止距离激活」时，原版语义是走远也继续播，这里必须放过。
         if (!bard.hasOffRange) return false;
-
-        // 循环播放要求走远也不断，交由 shouldRestart 续播，不在这里停。
-        if (bard.isLooping) return false;
 
         return !playerInRange(bard);
     }
@@ -168,6 +169,8 @@ public final class BardRangeGuard {
         }
         String song = loopSong;
         if (song.isEmpty()) return null;
+        // 停止距离优先于循环：超距后不再续播。
+        if (loopOffRange && !playerInRememberedRange()) return null;
         // 玩家还在范围内时交给 aiStep 走正常的歌单切歌逻辑，避免和它抢。
         if (playerInRememberedRange()) return null;
         return song;

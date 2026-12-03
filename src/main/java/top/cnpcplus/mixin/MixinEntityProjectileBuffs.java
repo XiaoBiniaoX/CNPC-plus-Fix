@@ -94,9 +94,10 @@ public abstract class MixinEntityProjectileBuffs {
             "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z"), require = 1)
     private boolean cnpcplus$applyBuffsOnHit(Entity target, DamageSource source, float damage) {
         if (target instanceof LivingEntity victim && victim.level() instanceof ServerLevel) {
-            if (!ProjectileExplosionBuffs.didDamage(victim, source, damage)) return false;
+            ProjectileExplosionBuffs.DamageResult result = ProjectileExplosionBuffs.applyDamage(victim, source, damage);
+            if (!result.damaged()) return false;
             cnpcplus$applyBuffs(victim);
-            return true;
+            return result.accepted();
         }
         return target.hurt(source, damage);
     }

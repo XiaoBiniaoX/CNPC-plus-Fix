@@ -24,9 +24,9 @@ public abstract class MixinExplosionProjectileBuffs {
     private boolean cnpcplus$trackExplosionDamage(Entity entity, DamageSource source, float amount) {
         var impact = ProjectileExplosionBuffs.ACTIVE.get();
         if (impact != null && impact.explosion == (Object) this && entity instanceof LivingEntity living) {
-            boolean damaged = ProjectileExplosionBuffs.didDamage(living, source, amount);
-            if (damaged) impact.damaged.add(living);
-            return damaged;
+            ProjectileExplosionBuffs.DamageResult result = ProjectileExplosionBuffs.applyDamage(living, source, amount);
+            if (result.damaged()) impact.damaged.add(living);
+            return result.accepted();
         }
         return entity.hurt(source, amount);
     }

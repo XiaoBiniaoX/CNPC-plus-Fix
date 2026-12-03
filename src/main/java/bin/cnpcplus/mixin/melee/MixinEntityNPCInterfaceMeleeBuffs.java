@@ -4,23 +4,28 @@ import bin.cnpcplus.melee.MeleeBuff;
 import bin.cnpcplus.melee.MeleeBuffUtil;
 import bin.cnpcplus.melee.MeleeBuffsAccess;
 import net.minecraft.core.Holder;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import noppes.npcs.entity.EntityNPCInterface;
+import noppes.npcs.entity.data.DataMelee;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import top.cnpcplus.ranged.ProjectileExplosionBuffs;
 
 import java.util.List;
 
 /**
  * 近战命中后施加多个附加 BUFF。
  *
- * <p>原版只在 {@code doHurtTarget} 末尾（反编译 :535-540）施加单个效果。
- * 这里在 RETURN 处施加 BUFF 表里的条目。
+ * <p>仅在伤害调用确实扣除生命或吸收值后施加 BUFF。原版单效果判定位于伤害调用之后，
+ * 但不检查伤害事件是否被取消；无实际伤害时将其首个效果类型读取改为 0，跳过原版效果段。
  *
  * <p>不与原版那段重复：新界面在打开时会把原版的单效果字段清成 0（见
  * MixinSubGuiNpcMeleePropertiesBuffs），此时原版那段的 {@code getEffectType() == 0}
@@ -33,9 +38,42 @@ import java.util.List;
  */
 @Mixin(value = EntityNPCInterface.class, remap = false)
 public class MixinEntityNPCInterfaceMeleeBuffs {
+    @Unique
+    private boolean cnpcplus$meleeDamageApplied;
+    @Unique
+    private Entity cnpcplus$meleeTarget;
+
+    @Inject(method = "doHurtTarget", at = @At("HEAD"), require = 1)
+    private void cnpcplus$resetDamageFlag(Entity target, CallbackInfoReturnable<Boolean> cir) {
+        cnpcplus$meleeDamageApplied = false;
+        cnpcplus$meleeTarget = target;
+    }
 
     @Inject(method = "doHurtTarget", at = @At("RETURN"), require = 1)
-    private void cnpcplus$applyBuffs(Entity target, CallbackInfoReturnable<Boolean> cir) {
+    private void cnpcplus$clearTarget(Entity target, CallbackInfoReturnable<Boolean> cir) {
+        cnpcplus$meleeTarget = null;
+    }
+
+    @Redirect(method = "doHurtTarget", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z"), require = 1)
+    private boolean cnpcplus$trackDamage(Entity target, DamageSource source, float amount) {
+        if (!(target instanceof LivingEntity living)) return target.hurt(source, amount);
+
+        ProjectileExplosionBuffs.DamageResult result = ProjectileExplosionBuffs.applyDamage(living, source, amount);
+        cnpcplus$meleeDamageApplied = result.damaged();
+        return result.accepted();
+    }
+
+    @Redirect(method = "doHurtTarget", at = @At(value = "INVOKE",
+            target = "Lnoppes/npcs/entity/data/DataMelee;getEffectType()I", ordinal = 0), require = 1)
+    private int cnpcplus$gateVanillaEffect(DataMelee melee) {
+        if (!cnpcplus$meleeDamageApplied) return 0;
+        cnpcplus$applyBuffs(cnpcplus$meleeTarget);
+        return melee.getEffectType();
+    }
+
+    @Unique
+    private void cnpcplus$applyBuffs(Entity target) {
         EntityNPCInterface self = (EntityNPCInterface) (Object) this;
         if (self.level() == null || self.level().isClientSide) return;
         if (target == null) return;
