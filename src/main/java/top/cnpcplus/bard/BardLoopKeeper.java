@@ -46,8 +46,8 @@ public final class BardLoopKeeper {
         if (!bard.isLooping) return false;
 
         // 刻意**不检查 isRemoved()**：玩家走远后服务端停止 tracking，客户端会把实体移除，
-        // 但那只是「区块卸载」，用户明确要求这种情况循环要继续播。
-        // 真正该停的两种情形（诗人被删除、诗人死亡）由 BardRangeGuard.shouldStop 判定，
+        // 但那只是「区块卸载」；未开启停止距离时循环仍可继续。
+        // 停止距离、诗人删除与死亡统一由 BardRangeGuard.shouldStop 判定，
         // 它在本方法之前被调用（见 MixinSoundEngine.cnpcplus$applyVolumeTick），
         // 命中时会先 stopMusic 并 return，根本走不到这里。
         //

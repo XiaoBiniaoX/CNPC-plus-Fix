@@ -36,7 +36,7 @@ public final class BardRangeGuard {
     /**
      * 判断当前正在播放的诗人音乐是否应该停止。
      *
-     * @return true 表示该停了；死亡/删除始终停止，距离停止遵循循环与hasOffRange设置。
+     * @return true 表示该停了；死亡/近处删除始终停止，hasOffRange开启时循环也遵循停止距离。
      */
     public static boolean shouldStop(MusicController c) {
         if (c == null || c.playing == null) return false;
@@ -52,7 +52,7 @@ public final class BardRangeGuard {
 
         // 诗人实体已经不在客户端世界里。这里必须区分两种成因，它们的期望行为完全相反：
         //
-        //   - 玩家走远，服务端停止 tracking → 只是「卸载」，开了循环就该继续播；
+        //   - 玩家走远，服务端停止 tracking → 只是「卸载」，是否停止仍由hasOffRange决定；
         //   - 玩家（或脚本）把这个 NPC 删掉 → 必须停，否则留下一段无主 BGM。
         //
         // 客户端**无法靠 removalReason 区分**：两者最终都走
@@ -70,12 +70,7 @@ public final class BardRangeGuard {
             return true;
         }
 
-        // 循环播放优先于停止距离：用户明确要求「开了循环就不要断歌」，
-        // 即使勾了 hasOffRange 也保持当前这首继续循环，避免走出范围时出现 BGM 空窗。
-        // 切歌与夺权仍受 minRange 约束（在 MixinJobBardClient 里），所以走进另一个
-        // 诗人的范围时依然会换成新诗人的音乐。
-        if (bard.isLooping) return false;
-
+        // 停止距离同样约束循环播放；hasOffRange关闭时仍允许远距离续播。
         // 用户没开「停止距离激活」时，原版语义是走远也继续播，这里必须放过。
         if (!bard.hasOffRange) return false;
 

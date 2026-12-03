@@ -33,7 +33,7 @@ public final class PlayerDataEvents {
         try {
             PlayerData oldData = PlayerData.get(oldPlayer);
             if (oldData == null) return;
-            var nbt = oldData.getNBT();
+            var nbt = oldData.getNBT().copy();
 
             // 新玩家 capability 已由 AttachCapabilitiesEvent 挂上；不要走 get()（会读盘）
             PlayerData newData = newPlayer.getCapability(PlayerData.PLAYERDATA_CAPABILITY, null).orElse(null);

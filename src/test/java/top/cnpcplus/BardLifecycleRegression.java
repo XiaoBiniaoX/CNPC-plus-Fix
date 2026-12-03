@@ -88,9 +88,9 @@ public final class BardLifecycleRegression {
         Player player = Client.INSTANCE.player;
         for (boolean looping : new boolean[]{false, true}) for (boolean offRange : new boolean[]{false, true}) {
             bard.isLooping = looping; bard.hasOffRange = offRange;
-            for (boolean removed : new boolean[]{false, true}) for (double distance : new double[]{0, 40, 100}) {
+            for (boolean removed : new boolean[]{false, true}) for (double distance : new double[]{0, 40, 100, 1200}) {
                 bard.npc.removed = removed; player.x = distance;
-                boolean expected = removed && distance <= 32 || !looping && offRange && distance > 64.3;
+                boolean expected = removed && distance <= 32 || offRange && distance > 64.3;
                 check((boolean)stop.invoke(null, controller) == expected, "range/removal/loop option mismatch");
                 bard.npc.dead = true;
                 check((boolean)stop.invoke(null, controller), "health-zero bard kept playing");
@@ -146,8 +146,13 @@ public final class BardLifecycleRegression {
         check(controller.stops == 1 && controller.playing == null && controller.playingEntity == null && Loop.calls == 0,
                 "dead bard restarted through loop keeper");
         bard.npc.dead = false; bard.npc.removed = false; controller.playing = new Object(); controller.playingEntity = bard.npc;
+        player.x = 0;
         tick.invoke(soundEngine, new CallbackInfo("tickNonPaused", false));
         check(controller.stops == 1 && Loop.calls == 1, "live looping bard no longer reaches keeper");
+        player.x = 1200; bard.hasOffRange = true;
+        for (int i = 0; i < 40; i++) tick.invoke(soundEngine, new CallbackInfo("tickNonPaused", false));
+        check(controller.stops == 2 && controller.playing == null && Loop.calls == 1,
+                "out-of-range looping bard restarted through keeper");
         System.out.println("BARD_LIFECYCLE_REGRESSION=PASS death/health-zero/repeated-ticks/respawn/removal/range/loop-options");
         System.out.println("HEADLESS_ONLY: production predicate and AI entry; world/entity/audio boundaries, no game or OpenAL");
     }

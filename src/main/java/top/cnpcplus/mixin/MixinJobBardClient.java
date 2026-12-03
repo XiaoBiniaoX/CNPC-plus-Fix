@@ -79,8 +79,8 @@ public class MixinJobBardClient {
         // 写在这里的 stopMusic 永远等不到执行时机（表现就是「勾了停止距离激活也不断歌」）。
         // 判定已移到 BardRangeGuard，由 SoundEngine.tickNonPaused 每 tick 驱动。
 
-        // 开了循环播放时，本首播完要立刻重播同一首，而且不受 minRange 限制 ——
-        // 否则玩家走出起始范围后本 tick 就没人续播，仍会出现 BGM 空窗。
+        // 循环续播不受minRange限制；启用hasOffRange时仍由BardRangeGuard先检查停止距离。
+        // 续播由BardLoopKeeper按歌单处理，避免NPC卸载后无人续播。
         boolean loop = self.isLooping;
 
         if (mine) {
