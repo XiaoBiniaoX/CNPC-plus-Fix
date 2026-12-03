@@ -3,10 +3,13 @@ package bin.cnpcplus.wand;
 import bin.cnpcplus.craftingview.network.CraftingViewNetwork;
 import bin.cnpcplus.data.NpcExternalData;
 import bin.cnpcplus.clone.CloneMounts;
+import bin.cnpcplus.api.preview.ClonePreviewApi;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.*;
 import net.minecraftforge.fml.relauncher.Side;
@@ -37,12 +40,31 @@ public final class PacketWandNpc implements IMessage {
             player.getServerWorld().addScheduledTask(() -> {
                 Object tool = player.getHeldItemMainhand().getItem();
                 if (CustomNpcs.OpsOnly && !NoppesUtilServer.isOp(player) || !(tool == CustomItems.wand || tool == CustomItems.cloner || tool == CustomItems.scripter)
-                        || packet.action < 0 || packet.action > 4 || !CustomNpcsPermissions.hasPermission(player,
-                        packet.action == 4 ? CustomNpcsPermissions.NPC_FREEZE : packet.action == 1 || packet.action == 2 ? CustomNpcsPermissions.NPC_CLONE
+                        || packet.action < 0 || packet.action > 5 || !CustomNpcsPermissions.hasPermission(player,
+                        packet.action == 4 ? CustomNpcsPermissions.NPC_FREEZE : packet.action == 1 || packet.action == 2 || packet.action == 5 ? CustomNpcsPermissions.NPC_CLONE
                                 : packet.action == 3 ? CustomNpcsPermissions.NPC_ADVANCED : CustomNpcsPermissions.NPC_GUI)) return;
-                if (packet.action == 1 && tool != CustomItems.cloner) return;
+                if ((packet.action == 1 || packet.action == 5) && tool != CustomItems.cloner) return;
                 NBTTagCompound snapshot = null;
-                if (packet.action == 3) {
+                if (packet.action == 5) {
+                    if (packet.snapshot == null || !packet.snapshot.hasKey(CloneMounts.COPY_RIDERS, 1)) return;
+                    boolean riders = packet.snapshot.getBoolean(CloneMounts.COPY_RIDERS);
+                    CloneMounts.setCopyRiders(player.getHeldItemMainhand(), riders);
+                    if (packet.request != 0) {
+                        NBTTagCompound previous = PlayerData.get(player).cloned;
+                        NBTTagCompound source = previous == null ? null : previous.getCompoundTag(CloneMounts.SOURCE);
+                        Entity entity = source != null && source.hasUniqueId("UUID")
+                                ? player.world.getEntityByID(source.getInteger("Id")) : null;
+                        if (entity != null && !entity.isDead && entity.getUniqueID().equals(source.getUniqueId("UUID"))) {
+                            try {
+                                snapshot = CloneMounts.captureForEditor(entity, riders);
+                                ServerCloneController.Instance.cleanTags(snapshot);
+                                PlayerData.get(player).cloned = snapshot.copy();
+                            } catch (java.io.IOException | RuntimeException error) {
+                                player.sendMessage(new net.minecraft.util.text.TextComponentString("未复制：" + error.getMessage()));
+                            }
+                        }
+                    }
+                } else if (packet.action == 3) {
                     // Assigned spawner entry: id is the edited NPC, tab carries its stable array slot.
                     EntityNPCInterface npc = NoppesUtilServer.getEditingNpc(player);
                     if (npc == null || npc.getEntityId() != packet.id || !(npc.jobInterface instanceof JobSpawner)) return;
@@ -61,9 +83,24 @@ public final class PacketWandNpc implements IMessage {
                             state.cnpcplus$setFrozen(!state.cnpcplus$isFrozen());
                         }
                         try {
-                            if (packet.action == 1) snapshot = CloneMounts.capture(entity);
-                            else { snapshot = new NBTTagCompound(); entity.writeToNBTAtomically(snapshot);
-                                snapshot.setBoolean("CNPCPlusFrozen", ((bin.cnpcplus.ai.NpcControlAccess)entity).cnpcplus$isFrozen()); }
+                            if (packet.action == 1) snapshot = CloneMounts.captureForEditor(entity,
+                                    CloneMounts.copyRiders(player.getHeldItemMainhand()));
+                            else {
+                                NBTTagCompound saved = new NBTTagCompound();
+                                if (!entity.writeToNBTAtomically(saved) || !NpcExternalData.makePortable(saved))
+                                    throw new java.io.IOException("NPC snapshot is not portable");
+                                snapshot = ((EntityNPCInterface) entity).writeSpawnData().copy();
+                                ResourceLocation type = EntityList.getKey(entity);
+                                if (type == null) throw new java.io.IOException("NPC entity type is unavailable");
+                                snapshot.setString("CNPCPlusPreviewType", type.toString());
+                                snapshot.setInteger("Role", 0);
+                                if (snapshot.getInteger("Job") != 9) snapshot.setInteger("Job", 0);
+                                snapshot.setBoolean("CNPCPlusFrozen", ((bin.cnpcplus.ai.NpcControlAccess)entity).cnpcplus$isFrozen());
+                                snapshot.setBoolean("CNPCPlusHasRiders", !entity.getPassengers().isEmpty() || entity.isRiding());
+                                if (ClonePreviewApi.hasProviders())
+                                    snapshot.setTag(ClonePreviewApi.EXTENSIONS,
+                                            ClonePreviewApi.snapshot(saved, CustomNpcs.getWorldSaveDirectory()));
+                            }
                         } catch (java.io.IOException | RuntimeException error) {
                             player.sendMessage(new net.minecraft.util.text.TextComponentString("未复制：" + error.getMessage()));
                         }
@@ -72,6 +109,9 @@ public final class PacketWandNpc implements IMessage {
                 if (snapshot != null && !NpcExternalData.makePortable(snapshot)) snapshot = null;
                 if (snapshot != null && packet.action == 1) {
                     ServerCloneController.Instance.cleanTags(snapshot); PlayerData.get(player).cloned = snapshot.copy();
+                }
+                if (snapshot != null && (packet.action == 2 || packet.action == 3) && ClonePreviewApi.hasProviders()) {
+                    snapshot.setTag(ClonePreviewApi.EXTENSIONS, ClonePreviewApi.snapshot(snapshot, CustomNpcs.getWorldSaveDirectory()));
                 }
                 packet.snapshot = snapshot; CraftingViewNetwork.CHANNEL.sendTo(packet, player);
             });

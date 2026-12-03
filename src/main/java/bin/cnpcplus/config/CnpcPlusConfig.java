@@ -115,6 +115,8 @@ public class CnpcPlusConfig {
                 "Persist an independent in-game respawn clock that advances each server world tick regardless of doDaylightCycle; off restores wall-time countdowns");
         config.getBoolean("WandNpcHitboxes", "client", true,
                 "Show actual NPC collision boxes within 30 blocks while holding an NPC, clone or script wand");
+        config.getBoolean("BardWandRange", "client", true,
+                "Show bard start/stop range grids while holding an NPC, clone or script wand");
         if (config.hasChanged()) {
             config.save();
         }
@@ -147,6 +149,11 @@ public class CnpcPlusConfig {
     public static boolean wandNpcHitboxes() {
         return config == null || config.getBoolean("WandNpcHitboxes", "client", true,
                 "Show actual NPC collision boxes within 30 blocks while holding an NPC, clone or script wand");
+    }
+
+    public static boolean bardWandRange() {
+        return config == null || config.getBoolean("BardWandRange", "client", true,
+                "Show bard start/stop range grids while holding an NPC, clone or script wand");
     }
 
     public static boolean isRealArmorEnabled() {

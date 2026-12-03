@@ -1,5 +1,6 @@
 package bin.cnpcplus.client.gui;
 
+import bin.cnpcplus.shader.client.PostRenderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -32,48 +33,45 @@ final class SafeEntityPreview {
         int orientation = npc == null ? 0 : npc.ais.orientation, name = npc == null ? 0 : npc.display.getShowName();
         RenderManager manager = Minecraft.getMinecraft().getRenderManager();
         float camera = manager.playerViewY;
-        boolean shadow = manager.isRenderShadow(), depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-        GlStateManager.pushMatrix();
-        try {
-            entity.prevRotationYaw = entity.rotationYaw = rotation;
-            entity.prevRotationPitch = entity.rotationPitch = 0;
-            entity.prevRenderYawOffset = entity.renderYawOffset = rotation;
-            entity.prevRotationYawHead = entity.rotationYawHead = rotation;
-            if (npc != null) { npc.ais.orientation = rotation; npc.display.setShowName(1); }
-            if (model != null) EntityUtil.Copy(entity, model);
-            GlStateManager.enableDepth();
-            GlStateManager.color(1, 1, 1, 1);
-            GlStateManager.enableColorMaterial();
-            RenderHelper.enableGUIStandardItemLighting();
-            manager.playerViewY = 180;
-            manager.setRenderShadow(false);
-            float[] bounds = measure(entity, manager, rotation);
-            float scale = 30 * zoom;
-            float x = frameX + frameWidth / 2F;
-            float y = frameY + frameHeight / 2F;
-            if (bounds != null) {
-                scale = Math.min(scale, Math.min((frameWidth - 8) / (bounds[2] - bounds[0]),
-                        (frameHeight - 8) / (bounds[3] - bounds[1])));
-                x -= (bounds[0] + bounds[2]) / 2 * scale;
-                y -= (bounds[1] + bounds[3]) / 2 * scale;
+        boolean shadow = manager.isRenderShadow();
+        try (PostRenderState state = new PostRenderState()) {
+            state.restoreScissor();
+            GlStateManager.pushMatrix();
+            try {
+                entity.prevRotationYaw = entity.rotationYaw = rotation;
+                entity.prevRotationPitch = entity.rotationPitch = 0;
+                entity.prevRenderYawOffset = entity.renderYawOffset = rotation;
+                entity.prevRotationYawHead = entity.rotationYawHead = rotation;
+                if (npc != null) { npc.ais.orientation = rotation; npc.display.setShowName(1); }
+                if (model != null) EntityUtil.Copy(entity, model);
+                GlStateManager.enableDepth();
+                GlStateManager.color(1, 1, 1, 1);
+                GlStateManager.enableColorMaterial();
+                RenderHelper.enableGUIStandardItemLighting();
+                manager.playerViewY = 180;
+                manager.setRenderShadow(false);
+                float[] bounds = measure(entity, manager, rotation);
+                float scale = 30 * zoom;
+                float x = frameX + frameWidth / 2F;
+                float y = frameY + frameHeight / 2F;
+                if (bounds != null) {
+                    scale = Math.min(scale, Math.min((frameWidth - 8) / (bounds[2] - bounds[0]),
+                            (frameHeight - 8) / (bounds[3] - bounds[1])));
+                    x -= (bounds[0] + bounds[2]) / 2 * scale;
+                    y -= (bounds[1] + bounds[3]) / 2 * scale;
+                }
+                render(entity, manager, x, y, scale, rotation);
+            } finally {
+                manager.setRenderShadow(shadow);
+                manager.playerViewY = camera;
+                GlStateManager.popMatrix();
+                entity.rotationYaw = yaw; entity.prevRotationYaw = oldYaw;
+                entity.rotationPitch = pitch; entity.prevRotationPitch = oldPitch;
+                entity.renderYawOffset = body; entity.prevRenderYawOffset = oldBody;
+                entity.rotationYawHead = head; entity.prevRotationYawHead = oldHead;
+                if (npc != null) { npc.ais.orientation = orientation; npc.display.setShowName(name); }
+                if (model != null) EntityUtil.Copy(entity, model);
             }
-            render(entity, manager, x, y, scale, rotation);
-        } finally {
-            manager.setRenderShadow(shadow);
-            manager.playerViewY = camera;
-            GlStateManager.popMatrix();
-            RenderHelper.disableStandardItemLighting();
-            GlStateManager.disableRescaleNormal();
-            GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
-            GlStateManager.disableTexture2D();
-            GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
-            if (!depth) GlStateManager.disableDepth();
-            entity.rotationYaw = yaw; entity.prevRotationYaw = oldYaw;
-            entity.rotationPitch = pitch; entity.prevRotationPitch = oldPitch;
-            entity.renderYawOffset = body; entity.prevRenderYawOffset = oldBody;
-            entity.rotationYawHead = head; entity.prevRotationYawHead = oldHead;
-            if (npc != null) { npc.ais.orientation = orientation; npc.display.setShowName(name); }
-            if (model != null) EntityUtil.Copy(entity, model);
         }
     }
 

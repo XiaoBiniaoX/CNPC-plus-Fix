@@ -178,6 +178,10 @@ public final class BardLoopKeeper {
                     clear();
                     return;
                 }
+                if (bard != null && BardRangeGuard.outsideStopRange(bard, mc.player)) {
+                    stop(bard);
+                    return;
+                }
                 // Live entity ticks handle playlist selection; the keeper only
                 // resumes an unchanged owner after its heartbeat expires.
                 if (System.currentTimeMillis() - heartbeat < HEARTBEAT_TIMEOUT_MS) return;

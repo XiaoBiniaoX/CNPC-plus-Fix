@@ -10,6 +10,7 @@ import java.util.Map;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.math.BlockPos;
@@ -19,7 +20,36 @@ import noppes.npcs.entity.EntityNPCInterface;
 
 /** Native Passengers tree shared by direct/remote copying and both clone-spawning tools. */
 public final class CloneMounts {
+    public static final String COPY_RIDERS = "CNPCPlusCopyRiders";
+    public static final String SOURCE = "CNPCPlusCloneSource";
     private CloneMounts() { }
+    public static boolean copyRiders(ItemStack tool) {
+        NBTTagCompound tag = tool.getTagCompound();
+        return tag == null || !tag.hasKey(COPY_RIDERS) || tag.getBoolean(COPY_RIDERS);
+    }
+    public static void setCopyRiders(ItemStack tool, boolean enabled) {
+        if (tool.getTagCompound() == null) tool.setTagCompound(new NBTTagCompound());
+        tool.getTagCompound().setBoolean(COPY_RIDERS, enabled);
+    }
+    public static NBTTagCompound captureForEditor(Entity selected, boolean riders) throws IOException {
+        NBTTagCompound tag = capture(selected, riders), source = new NBTTagCompound();
+        source.setInteger("Id", selected.getEntityId());
+        source.setUniqueId("UUID", selected.getUniqueID());
+        source.setBoolean("Riders", riders);
+        source.setBoolean("HasRiders", !selected.getPassengers().isEmpty() || selected.isRiding());
+        tag.setTag(SOURCE, source);
+        return tag;
+    }
+    public static NBTTagCompound capture(Entity selected, boolean riders) throws IOException {
+        if (riders) return capture(selected);
+        if (selected instanceof EntityPlayer || selected.isDead) throw new IOException("无法复制玩家或已移除实体");
+        NBTTagCompound tag = new NBTTagCompound();
+        if (!selected.writeToNBTOptional(tag)) throw new IOException("实体无法保存，未复制");
+        tag.removeTag("Passengers");
+        tag.setString("id", EntityList.getKey(selected).toString());
+        if (!NpcExternalData.makePortable(tag)) throw new IOException("外置数据无法读取，保留原克隆");
+        return tag;
+    }
     public static NBTTagCompound capture(Entity selected) throws IOException {
         Entity root = selected.getLowestRidingEntity();
         List<Entity> originals = new ArrayList<>(); originals.add(root);

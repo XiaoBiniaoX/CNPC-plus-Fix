@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
@@ -31,6 +32,10 @@ import java.util.List;
  */
 @Mixin(value = GuiNpcBard.class, remap = false)
 public class MixinGuiNpcBard {
+
+    @ModifyArg(method = "func_73866_w_", at = @At(value = "INVOKE",
+            target = "Lnoppes/npcs/client/gui/util/GuiNpcTextField;setMinMaxDefault(III)V"), index = 1, require = 2)
+    private int cnpcplus$rangeLimit(int maximum) { return 512; }
 
     @Shadow(remap = false)
     private JobBard job;

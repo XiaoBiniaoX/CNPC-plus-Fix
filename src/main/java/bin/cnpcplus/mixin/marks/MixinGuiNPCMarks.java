@@ -3,7 +3,10 @@ package bin.cnpcplus.mixin.marks;
 import bin.cnpcplus.client.gui.SubGuiColorWheel;
 import bin.cnpcplus.marks.MarkRotation;
 import bin.cnpcplus.marks.client.MarkTypes;
+import bin.cnpcplus.shader.client.PostRenderState;
 import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.nbt.NBTTagCompound;
@@ -106,12 +109,17 @@ public abstract class MixinGuiNPCMarks extends GuiNPCInterface2 {
         drawRect(guiLeft + 276, guiTop + 7, guiLeft + 412, guiTop + 193, 0xFF000000);
         if (cnpcplus$preview == null) return;
         double fx = mc.displayWidth / (double) width, fy = mc.displayHeight / (double) height;
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor((int) ((guiLeft + 277) * fx), mc.displayHeight - (int) ((guiTop + 192) * fy), (int) (134 * fx), (int) (184 * fy));
         int oldX = mouseX, oldY = mouseY;
+        RenderManager manager = mc.getRenderManager();
+        float camera = manager.playerViewY;
         mouseX = guiLeft + 344; mouseY = Math.round(guiTop + 178 - 50 * (cnpcplus$preview.height > 2.4F ? 2F / cnpcplus$preview.height : 1F));
-        try { drawNpc(cnpcplus$preview, 344, 178, 1F, 180); }
-        finally { mouseX = oldX; mouseY = oldY; GL11.glDisable(GL11.GL_SCISSOR_TEST); }
+        try (PostRenderState state = new PostRenderState()) {
+            state.restoreScissor();
+            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            GL11.glScissor((int) ((guiLeft + 277) * fx), mc.displayHeight - (int) ((guiTop + 192) * fy), (int) (134 * fx), (int) (184 * fy));
+            GlStateManager.enableDepth(); GlStateManager.depthMask(true);
+            drawNpc(cnpcplus$preview, 344, 178, 1F, 180);
+        } finally { mouseX = oldX; mouseY = oldY; manager.playerViewY = camera; }
     }
     @Inject(method = "save", at = @At("HEAD"), require = 1)
     private void cnpcplus$release(CallbackInfo ci) { cnpcplus$preview = null; }

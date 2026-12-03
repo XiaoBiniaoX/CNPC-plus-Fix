@@ -144,4 +144,7 @@ public abstract class MixinGuiNpcSpawnerLists extends GuiNPCInterface2 implement
     @Override public void cnpcplus$receive(PacketWandNpc packet) {
         cnpcplus$leftPreview.receive(packet); cnpcplus$rightPreview.receive(packet);
     }
+    @Override public void onGuiClosed() {
+        cnpcplus$leftPreview.clear(); cnpcplus$rightPreview.clear(); super.onGuiClosed();
+    }
 }

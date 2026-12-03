@@ -2,7 +2,13 @@ package bin.cnpcplus.data;
 
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import bin.cnpcplus.api.hitbox.*;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.world.World;
 import noppes.npcs.entity.EntityNPCInterface;
@@ -16,8 +22,35 @@ public final class NpcHitboxStore {
     private static final Map<DataDisplay, Settings> VALUES = new WeakHashMap<>();
     private static final Map<DataDisplay, Boolean> SOLID = new WeakHashMap<>();
     private static final Map<DataDisplay, Float> SHADOW = new WeakHashMap<>();
-    private static final Map<EntityNPCInterface, float[]> DIMENSIONS = new WeakHashMap<>();
+    private static final Map<EntityNPCInterface, HitboxState> DIMENSIONS = new WeakHashMap<>();
+    private static final List<ModifierEntry> MODIFIERS = new ArrayList<>();
     private NpcHitboxStore() { }
+
+    private static final class HitboxState {
+        NpcHitboxSize effective;
+        NpcHitboxDimensions dimensions;
+        AxisAlignedBB localBox;
+        int mode;
+        long revision;
+        boolean refreshing, resolving;
+    }
+    private static final class ModifierEntry {
+        final ResourceLocation id;
+        final int priority;
+        final NpcFinalDimensionsModifier modifier;
+        ModifierEntry(ResourceLocation id, int priority, NpcFinalDimensionsModifier modifier) {
+            this.id = id; this.priority = priority; this.modifier = modifier;
+        }
+    }
+
+    public static NpcHitboxApi.Registration registerModifier(ResourceLocation id, int priority, NpcFinalDimensionsModifier modifier) {
+        Objects.requireNonNull(id, "id"); Objects.requireNonNull(modifier, "modifier");
+        for (ModifierEntry entry : MODIFIERS) if (entry.id.equals(id)) throw new IllegalArgumentException("Duplicate hitbox modifier: " + id);
+        ModifierEntry entry = new ModifierEntry(id, priority, modifier);
+        MODIFIERS.add(entry);
+        MODIFIERS.sort(Comparator.comparingInt((ModifierEntry value) -> value.priority).thenComparing(value -> value.id.toString()));
+        return () -> MODIFIERS.remove(entry);
+    }
 
     public static final class Settings {
         public final float length, width, height;
@@ -51,33 +84,97 @@ public final class NpcHitboxStore {
         npc.updateClient = true;
         npc.updateHitbox();
     }
-    public static void beginRefresh(EntityNPCInterface npc) { DIMENSIONS.remove(npc); }
+    public static void beginRefresh(EntityNPCInterface npc) {
+        HitboxState state = DIMENSIONS.get(npc);
+        if (state != null) {
+            if (state.resolving) throw new IllegalStateException("Do not refresh dimensions from a hitbox modifier");
+            state.refreshing = true;
+        }
+    }
+
+    public static NpcHitboxSize effectiveSize(EntityNPCInterface npc) {
+        HitboxState state = DIMENSIONS.get(npc);
+        return state == null ? baseSize(npc) : state.effective;
+    }
+    public static NpcHitboxDimensions dimensions(EntityNPCInterface npc) {
+        HitboxState state = DIMENSIONS.get(npc);
+        if (state != null) return state.dimensions;
+        NpcHitboxSize size = baseSize(npc);
+        return new NpcHitboxDimensions(size.x(), size.y(), size.z());
+    }
+    public static long revision(EntityNPCInterface npc) {
+        HitboxState state = DIMENSIONS.get(npc);
+        return state == null ? 0 : state.revision;
+    }
+
+    private static boolean active(EntityNPCInterface npc) {
+        return npc.display != null && npc.display.getHasHitbox() && npc.width > 1.0E-5f && !npc.isKilled() && npc.deathTime <= 0;
+    }
+    private static NpcHitboxSize baseSize(EntityNPCInterface npc) {
+        if (!active(npc)) return new NpcHitboxSize(npc.width, npc.height, npc.width);
+        Settings settings = get(npc.display);
+        float scale = npc.display.getSize() / 5f;
+        return new NpcHitboxSize(settings.width == 0 ? npc.width : settings.width * scale,
+                settings.height == 0 ? npc.height : settings.height * scale,
+                settings.length == 0 ? npc.width : settings.length * scale);
+    }
 
     /** Called once after the concrete NPC/model addon has computed its native size. */
     public static void refresh(EntityNPCInterface npc) {
-        Settings settings = get(npc.display);
-        DIMENSIONS.remove(npc);
-        if (!npc.display.getHasHitbox() || npc.width <= 1.0E-5f || npc.isKilled()
-                || npc.deathTime > 0
-                || settings.length == 0 && settings.width == 0 && settings.height == 0) return;
-        float scale = npc.display.getSize() / 5f;
-        float x = settings.width == 0 ? npc.width : settings.width * scale;
-        float z = settings.length == 0 ? npc.width : settings.length * scale;
-        float y = settings.height == 0 ? npc.height : settings.height * scale;
-        DIMENSIONS.put(npc, new float[]{x, z, y});
-        npc.width = Math.max(x, z); npc.height = y;
-        if (npc.width / 2 > World.MAX_ENTITY_RADIUS) World.MAX_ENTITY_RADIUS = npc.width / 2;
-        npc.setEntityBoundingBox(new AxisAlignedBB(npc.posX - x / 2, npc.posY, npc.posZ - z / 2,
-                npc.posX + x / 2, npc.posY + y, npc.posZ + z / 2));
+        HitboxState state = DIMENSIONS.computeIfAbsent(npc, key -> new HitboxState());
+        NpcHitboxSize previous = state.effective;
+        NpcHitboxSize size = baseSize(npc);
+        NpcHitboxDimensions base = new NpcHitboxDimensions(size.x(), size.y(), size.z());
+        state.effective = size;
+        state.dimensions = base;
+        state.resolving = true;
+        NpcHitboxDimensions resolved = base;
+        try {
+            if (active(npc)) for (ModifierEntry entry : new ArrayList<>(MODIFIERS)) {
+                NpcHitboxDimensions result = entry.modifier.modify(npc, size, base);
+                if (result != null) resolved = result;
+            }
+        } finally { state.resolving = false; }
+        AxisAlignedBB local = Objects.requireNonNull(resolved.makeBoundingBox(0, 0, 0), "modifier bounding box");
+        if (!Double.isFinite(local.minX) || !Double.isFinite(local.minY) || !Double.isFinite(local.minZ)
+                || !Double.isFinite(local.maxX) || !Double.isFinite(local.maxY) || !Double.isFinite(local.maxZ))
+            throw new IllegalArgumentException("Hitbox modifier returned a non-finite bounding box");
+        int mode = mode(npc.display);
+        if (!size.equals(previous) || !local.equals(state.localBox) || mode != state.mode) state.revision++;
+        state.dimensions = resolved;
+        state.localBox = local;
+        state.mode = mode;
+        state.refreshing = false;
+        npc.width = (float) Math.max(local.maxX - local.minX, local.maxZ - local.minZ);
+        npc.height = (float) (local.maxY - local.minY);
+        double radius = Math.max(Math.max(Math.abs(local.minX), Math.abs(local.maxX)), Math.max(Math.abs(local.minZ), Math.abs(local.maxZ)));
+        if (radius > World.MAX_ENTITY_RADIUS) World.MAX_ENTITY_RADIUS = radius;
+        npc.setEntityBoundingBox(resolved.makeBoundingBox(npc.posX, npc.posY, npc.posZ));
     }
 
     /** Keep the incoming center/bottom, including movement before posX/posY are updated. */
     public static AxisAlignedBB apply(EntityNPCInterface npc, AxisAlignedBB box) {
-        float[] size = DIMENSIONS.get(npc);
-        if (size == null || npc.display == null || !npc.display.getHasHitbox() || npc.width <= 1.0E-5f
-                || npc.isKilled() || npc.deathTime > 0) return box;
-        double x = (box.minX + box.maxX) / 2, z = (box.minZ + box.maxZ) / 2;
-        return new AxisAlignedBB(x - size[0] / 2, box.minY, z - size[1] / 2,
-                x + size[0] / 2, box.minY + size[2], z + size[1] / 2);
+        return apply(npc, box, false);
+    }
+
+    /** setPosition supplies an untransformed native box; move supplies an already transformed box. */
+    public static AxisAlignedBB apply(EntityNPCInterface npc, AxisAlignedBB box, boolean positioning) {
+        HitboxState state = DIMENSIONS.get(npc);
+        if (state == null || state.refreshing || !active(npc)) return box;
+        if (positioning) return state.dimensions.makeBoundingBox(npc.posX, npc.posY, npc.posZ);
+        AxisAlignedBB local = state.localBox;
+        return state.dimensions.makeBoundingBox((box.minX + box.maxX - local.minX - local.maxX) / 2,
+                box.minY - local.minY, (box.minZ + box.maxZ - local.minZ - local.maxZ) / 2);
+    }
+
+    /** Restore the local foot anchor, rather than the world-space bottom center, after native movement. */
+    public static boolean resetPosition(EntityNPCInterface npc) {
+        HitboxState state = DIMENSIONS.get(npc);
+        if (state == null || state.refreshing || !active(npc)) return false;
+        AxisAlignedBB box = npc.getEntityBoundingBox(), local = state.localBox;
+        npc.posX = (box.minX + box.maxX - local.minX - local.maxX) / 2;
+        npc.posY = box.minY - local.minY;
+        npc.posZ = (box.minZ + box.maxZ - local.minZ - local.maxZ) / 2;
+        return true;
     }
 }

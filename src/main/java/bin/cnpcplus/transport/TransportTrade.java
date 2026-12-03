@@ -19,6 +19,11 @@ import noppes.npcs.roles.RoleTransporter;
 public final class TransportTrade {
     private TransportTrade() { }
 
+    /** Transport locations are block positions; preserve Y and center the player's body horizontally. */
+    public static void teleport(EntityPlayerMP player, double x, double y, double z, int dimension) {
+        NoppesUtilPlayer.teleportPlayer(player, x + 0.5D, y, z + 0.5D, dimension);
+    }
+
     public static NBTTagCompound clean(NBTTagCompound source) {
         NBTTagCompound result = new NBTTagCompound();
         result.setBoolean("TradeEnabled", source.getBoolean("TradeEnabled"));
@@ -73,7 +78,7 @@ public final class TransportTrade {
         for (int slot = 0; slot < take.length; slot++) if (take[slot] > 0) paid.add(player.inventory.decrStackSize(slot, take[slot]));
         boolean moved = false;
         try {
-            NoppesUtilPlayer.teleportPlayer(player, target.pos.getX(), target.pos.getY(), target.pos.getZ(), target.dimension);
+            teleport(player, target.pos.getX(), target.pos.getY(), target.pos.getZ(), target.dimension);
             moved = player.dimension == target.dimension && player.getDistanceSq(target.pos.getX(), target.pos.getY(), target.pos.getZ()) < 1;
             return moved;
         } finally {

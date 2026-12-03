@@ -189,6 +189,7 @@
     "text.MixinQuestLogPreview",
     "advanced.IGuiButtonOptions",
     "advanced.MixinGuiNpcAdvancedQuickSelect",
+    "advanced.MixinGuiFactionColorWheel",
     "marks.MixinGuiNPCMarks",
     "marks.MixinMarkRenderer",
     "text.MixinGuiDialogStyledBlock",
@@ -198,6 +199,7 @@
     "wand.IScrollPosition",
     "wand.MixinMobSpawnerPreview",
     "wand.MixinMobSpawnerSelectorPreview",
+    "wand.MixinGuiNpcMobSpawnerAddRiders",
     "text.MixinSubGuiStyledTextArea",
     "text.MixinGuiDialogEditStyles",
     "text.MixinGuiQuestEditStyles",
@@ -210,6 +212,8 @@
     "recipe.MixinGuiNPCGlobalMainMenuRecipes",
     "recipe.MixinGuiNpcManageRecipesSaveButton",
     "recipe.MixinGuiNpcManageRecipesLabels",
+    "clone.MixinGuiNpcMenuCloneEditor",
+    "clone.MixinGuiNPCInterfaceCloneEditor",
     "puppet.MixinGuiNpcDisplaySize",
     "lifecycle.MixinGuiNpcDisplayHitbox",
     "bossbar.MixinGuiNpcDisplayBossBar",
@@ -280,7 +284,9 @@
     "perf.MixinTextContainerInvalidate",
     "perf.MixinTextContainerLineData",
     "perf.MixinGuiTextAreaRender",
-    "perf.MixinRenderNPCInterfaceName"
+    "perf.MixinRenderNPCInterfaceName",
+    "clone.MixinNoppesUtilServerCloneEditor",
+    "clone.MixinPacketHandlerServerCloneEditor"
   ],
   "server": [],
   "injectors": {

@@ -6,6 +6,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
@@ -117,6 +118,10 @@ public final class PacketTransportMeta implements IMessage {
                         TransportController.getInstance().removeLocation(target.id);
                         applied.add(target.id);
                         continue;
+                    }
+                    if (patch.getBoolean(TransportData.MANUAL_POS)
+                            && patch.hasKey("PosX", 99) && patch.hasKey("PosY", 99) && patch.hasKey("PosZ", 99)) {
+                        target.pos = new BlockPos(patch.getInteger("PosX"), patch.getInteger("PosY"), patch.getInteger("PosZ"));
                     }
                     boolean rejected = false;
                     int stampBefore = TransportData.stamp(target);

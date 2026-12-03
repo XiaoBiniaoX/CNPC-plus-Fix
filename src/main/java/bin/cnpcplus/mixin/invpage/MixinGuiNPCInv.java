@@ -3,6 +3,10 @@ package bin.cnpcplus.mixin.invpage;
 import bin.cnpcplus.craftingview.network.CraftingViewNetwork;
 import bin.cnpcplus.invpage.DropPageStore;
 import bin.cnpcplus.invpage.network.PacketNpcInvPage;
+import bin.cnpcplus.shader.client.PostRenderState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.text.translation.I18n;
@@ -18,6 +22,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.HashMap;
@@ -36,6 +41,18 @@ import java.util.Map;
  */
 @Mixin(GuiNPCInv.class)
 public class MixinGuiNPCInv {
+
+    @Redirect(method = "func_73863_a", at = @At(value = "INVOKE",
+            target = "Lnoppes/npcs/client/gui/mainmenu/GuiNPCInv;drawNpc(II)V", remap = false), remap = false, require = 1)
+    private void cnpcplus$restorePreviewState(GuiNPCInv gui, int x, int y) {
+        RenderManager manager = Minecraft.getMinecraft().getRenderManager();
+        float camera = manager.playerViewY;
+        try (PostRenderState state = new PostRenderState()) {
+            state.restoreScissor();
+            GlStateManager.enableDepth(); GlStateManager.depthMask(true);
+            ((GuiContainerNPCInterface) gui).drawNpc(x, y);
+        } finally { manager.playerViewY = camera; }
+    }
 
     @Shadow(remap = false)
     private HashMap<Integer, Integer> chances;

@@ -14,6 +14,7 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.event.world.WorldEvent;
@@ -136,12 +137,17 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
                 GuiNpcTextField field = new GuiNpcTextField(id, this, this.getFontRenderer(), 0, 0, 70, 16, "");
                 field.setMaxStringLength(id == 66 ? 64 : 12); this.addTextField(field);
             }
+            for (int id = 94; id <= 96; id++) {
+                GuiNpcTextField field = new GuiNpcTextField(id, this, this.getFontRenderer(), 0, 0, 40, 16, "");
+                field.setMaxStringLength(12); this.addTextField(field);
+            }
             area = new GuiTextArea(67, 4, 52, sidebarWidth() - 16, 80, ""); area.setListener(this); this.add(area);
             GuiNpcTextField path = new GuiNpcTextField(68, this, this.getFontRenderer(), 0, 0, 70, 16,
                     importPath.isEmpty() ? lastImportDir : importPath);
             path.setMaxStringLength(512); this.addTextField(path);
             this.addButton(new GuiNpcButton(60, this.width - 78, 4, 74, 18, "gui.save"));
-            for (int id : new int[]{70, 71, 72, 73, 80, 81, 82, 83, 84, 89, 90, 92, 93}) this.addButton(new GuiNpcButton(id, 0, 0, 40, 18, ""));
+            this.addButton(new GuiNpcButton(59, this.width - 182, 4, 100, 18, "cnpcplus.transport.trade"));
+            for (int id : new int[]{70, 71, 72, 73, 80, 81, 82, 83, 84, 89, 90, 92}) this.addButton(new GuiNpcButton(id, 0, 0, 40, 18, ""));
         }
         syncWidgets();
         if (!ready) request();
@@ -324,6 +330,10 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
             if (color < 0) color = panel.getInteger("RowColor");
             this.getTextField(65).setText(String.format("%06X", color & 0xFFFFFF));
             this.getTextField(66).setText(imageTag().getString(imageKey()));
+            boolean row = element == 0 || element == 4;
+            NBTTagCompound selected = selectedMeta();
+            for (int axis = 0; axis < 3; axis++)
+                this.getTextField(94 + axis).setText(row ? Integer.toString(selected.getInteger("Pos" + "XYZ".charAt(axis))) : "");
             GuiNpcTextField path = this.getTextField(68);
             if (path != null) path.setText(importPath.isEmpty() ? lastImportDir : importPath);
         } finally { syncing = false; }
@@ -343,28 +353,36 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
         if (!editor || area == null) return;
         int width = sidebarWidth(), half = (width - 18) / 2;
         boolean text = textElement(), icon = element >= 4 && element <= 6, image = element == 7;
-        area.y = 52 - sidebarScroll; area.width = width - 16;
+        boolean rowText = element == 0, rowIcon = element == 4;
+        area.y = (rowText ? 142 : 52) - sidebarScroll; area.width = width - 16;
+        area.height = rowText ? Math.min(80, Math.max(32, this.height - 167)) : 80;
         area.visible = text && area.y >= 26 && area.y + area.height < this.height - 24;
         area.enabled = area.visible && ready;
-        field(61, width - 82, 140, 70, text);
-        field(62, width - 82, image ? 152 : icon ? 130 : 132, 70, !text);
-        field(63, 28, image ? 178 : 162, half - 25, text || image);
-        field(64, half + 38, image ? 178 : 162, half - 25, text || image);
-        field(65, width - 82, 184, 70, text);
-        field(66, 4, image ? 50 : 54, width - 16, !text);
+        field(61, width - 82, rowText ? 48 : 140, 70, text);
+        field(62, width - 82, image ? 152 : rowIcon ? 48 : icon ? 130 : 132, 70, !text);
+        field(63, 28, rowText || rowIcon ? 68 : image ? 178 : 162, half - 25, text || image || rowIcon);
+        field(64, half + 38, rowText || rowIcon ? 68 : image ? 178 : 162, half - 25, text || image || rowIcon);
+        field(65, width - 82, rowText ? 224 : 184, 70, text);
+        field(66, 4, image ? 50 : rowIcon ? 164 : 54, width - 16, !text);
         field(68, 4, 80, width - 16, image);
+        boolean row = element == 0 || element == 4;
+        int posY = 102;
+        int axisWidth = (width - 16) / 3;
+        for (int axis = 0; axis < 3; axis++)
+            field(94 + axis, 4 + axis * axisWidth + 12, posY, axisWidth - 16, row);
         button(80, 4, 28, width - 16, "cnpcplus.transport.element." + ELEMENTS[element], true);
-        button(81, 4, image ? 100 : 78, half, "cnpcplus.transport.import", !text);
-        button(82, half + 10, image ? 100 : 78, half, "gui.clear", !text);
-        button(83, 4, 102, width - 16, iconMode == 0 ? "cnpcplus.transport.icon.normal" : "cnpcplus.transport.icon.selected", element == 4);
+        button(81, 4, image ? 100 : rowIcon ? 206 : 78, half, "cnpcplus.transport.import", !text);
+        button(82, half + 10, image ? 100 : rowIcon ? 206 : 78, half, "gui.clear", !text);
+        button(83, 4, rowIcon ? 124 : 102, width - 16, iconMode == 0 ? "cnpcplus.transport.icon.normal" : "cnpcplus.transport.icon.selected", element == 4);
         button(84, 4, 124, width - 16, "cnpcplus.transport.mode." + selectedMeta().getInteger("ImageMode"), image);
         String[] styles = {"B", "U", "I", "gui.reset"};
-        // 先"应用/清除颜色"，再样式，最后调色板：顺序固定，滚动时一起移动。
-        for (int i = 0; i < 4; i++) button(70 + i, 4 + i * (width - 16) / 4, 228, (width - 20) / 4, styles[i], text);
-        button(90, 4, 206, half, "cnpcplus.transport.apply_color", text);
-        button(89, half + 10, 206, half, "cnpcplus.transport.clear_color", text);
-        button(92, 4, 312, width - 16, "cnpcplus.transport.delete", element == 0 && selected != current.getInteger("Id"));
-        button(93, 4, 336, width - 16, "cnpcplus.transport.trade", element == 0 || element == 1);
+        for (int i = 0; i < 4; i++) button(70 + i, 4 + i * (width - 16) / 4, rowText ? 268 : 228, (width - 20) / 4, styles[i], text);
+        button(90, 4, rowText ? 246 : 206, half, "cnpcplus.transport.apply_color", text);
+        button(89, half + 10, rowText ? 246 : 206, half, "cnpcplus.transport.clear_color", text);
+        button(92, 4, rowText ? 122 : 312, width - 16, "cnpcplus.transport.delete", rowText && selected != current.getInteger("Id"));
+        GuiNpcButton fareButton = this.getButton(59);
+        fareButton.x = this.width - 182; fareButton.y = 4; fareButton.width = 100;
+        fareButton.visible = this.width - width >= 188; fareButton.enabled = ready;
     }
 
     @Override public void textUpdate(String text) {
@@ -418,6 +436,15 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
                 imageTag().setString(imageKey(), key); changed(element == 4 || element == 7);
             } else if (field == getTextField(68)) {
                 importPath = field.getText().trim();
+            } else if (field == getTextField(94) || field == getTextField(95) || field == getTextField(96)) {
+                int axis = field == getTextField(94) ? 0 : field == getTextField(95) ? 1 : 2;
+                int value = Integer.parseInt(field.getText().trim());
+                NBTTagCompound target = selectedMeta();
+                String key = "Pos" + "XYZ".charAt(axis);
+                if (target.getInteger(key) == value && target.getBoolean(TransportData.MANUAL_POS)) return;
+                target.setInteger(key, value);
+                target.setBoolean(TransportData.MANUAL_POS, true);
+                changed(true);
             }
         } catch (NumberFormatException ignored) { }
     }
@@ -463,6 +490,7 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
         if (!editor || !ready) return;
         syncText();
         for (int id = 61; id <= 66; id++) if (getTextField(id) != null && getTextField(id).enabled) unFocused(getTextField(id));
+        for (int id = 94; id <= 96; id++) if (getTextField(id) != null && getTextField(id).enabled) unFocused(getTextField(id));
         GuiNpcTextField path = getTextField(68);
         if (path != null && path.enabled) unFocused(path);
     }
@@ -524,9 +552,9 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
 
     @Override public void buttonEvent(GuiButton button) {
         if (!ready) return;
-        if (button.id == 93) {
+        if (button.id == 59) {
             flushFields();
-            final int id = element == 1 ? current.getInteger("Id") : selected;
+            int id = element == 1 ? current.getInteger("Id") : selected;
             setSubGui(new SubGuiTransportTrade(meta(id), true, fare -> {
                 meta(id).merge(fare); dirtyEntries.add(id); dirty = true; diskDirty = true; lastChange = 0;
             }));
@@ -740,11 +768,19 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
         if (editor && search.isEmpty()) this.getFontRenderer().drawString(I18n.format("cnpcplus.transport.order_hint"), 5, 19, 0x999999);
         int y = -sidebarScroll;
         if (textElement()) {
-            label("cnpcplus.transport.size", 4, 144 + y); label("X", 4, 166 + y); label("Y", (sidebarWidth() - 18) / 2 + 14, 166 + y);
-            label("RGB", 4, 188 + y);
-            label("cnpcplus.transport.palette", 4, 250 + y);
+            boolean rowText = element == 0;
+            label("cnpcplus.transport.size", 4, (rowText ? 52 : 144) + y);
+            label("X", 4, (rowText ? 71 : 166) + y);
+            label("Y", (sidebarWidth() - 18) / 2 + 14, (rowText ? 71 : 166) + y);
+            label("RGB", 4, (rowText ? 224 : 188) + y);
+            if (rowText) {
+                label("cnpcplus.transport.position", 4, 88 + y);
+                int axisWidth = (sidebarWidth() - 18) / 3;
+                label("X", 4, 102 + y); label("Y", 4 + axisWidth, 102 + y); label("Z", 4 + axisWidth * 2, 102 + y);
+            }
+            label("cnpcplus.transport.palette", 4, (rowText ? 290 : 250) + y);
             for (int i = 0; i < PALETTE.length; i++) {
-                int px = 6 + (i % 8) * 18, py = 254 + (i / 8) * 18 + y;
+                int px = 6 + (i % 8) * 18, py = (rowText ? 294 : 254) + (i / 8) * 18 + y;
                 if (py >= 26 && py + 14 < this.height - 24) {
                     drawRect(px, py, px + 14, py + 14, 0xFF000000 | PALETTE[i]);
                     drawRect(px, py, px + 14, py + 1, 0xFF000000);
@@ -754,19 +790,28 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
             int[] range = selection(contentTag().getString(contentKey()).length());
             String selectedText = range == null ? I18n.format("cnpcplus.transport.select_hint")
                     : I18n.format("cnpcplus.transport.selection", range[1] - range[0]);
-            if (292 + y >= 26 && 302 + y < this.height - 24)
-                this.getFontRenderer().drawString(this.getFontRenderer().trimStringToWidth(selectedText, sidebarWidth() - 10), 5, 292 + y, 0xBBBBBB);
+            int selectionY = (rowText ? 332 : 292) + y;
+            if (selectionY >= 26 && selectionY + 10 < this.height - 24)
+                this.getFontRenderer().drawString(this.getFontRenderer().trimStringToWidth(selectedText, sidebarWidth() - 10), 5, selectionY, 0xBBBBBB);
         } else {
-            label("cnpcplus.transport.percent", 4, (element == 7 ? 156 : 134) + y);
+            boolean rowIcon = element == 4;
+            label("cnpcplus.transport.percent", 4, (element == 7 ? 156 : rowIcon ? 52 : 134) + y);
             if (element == 7) {
                 label("cnpcplus.transport.image_path", 4, 70 + y);
                 label("X", 4, 182 + y); label("Y", (sidebarWidth() - 18) / 2 + 14, 182 + y);
                 label("cnpcplus.transport.drag_image", 4, 204 + y);
             }
             else {
+                if (rowIcon) {
+                    label("X", 4, 71 + y); label("Y", (sidebarWidth() - 18) / 2 + 14, 71 + y);
+                    label("cnpcplus.transport.position", 4, 88 + y);
+                    int axisWidth = (sidebarWidth() - 18) / 3;
+                    label("X", 4, 102 + y); label("Y", 4 + axisWidth, 102 + y); label("Z", 4 + axisWidth * 2, 102 + y);
+                }
                 int columns = Math.max(1, (sidebarWidth() - 12) / 30);
                 for (int i = 0; i < TransportAssets.ICONS.size(); i++) {
-                    int px = 4 + i % columns * 30, py = 154 + i / columns * 30 + y;
+                    int iconTop = element == 4 ? 230 : 154;
+                    int px = 4 + i % columns * 30, py = iconTop + i / columns * 30 + y;
                     if (py < 26 || py + 28 >= this.height - 24) continue;
                     String key = TransportAssets.ICONS.get(i);
                     drawRect(px, py, px + 28, py + 28, imageTag().getString(imageKey()).equals(key) ? 0xFF85969A : 0xFF464646);
@@ -782,7 +827,13 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
         }
     }
     private void label(String key, int x, int y) { if (y >= 26 && y + 10 < this.height - 24) this.getFontRenderer().drawString(I18n.format(key), x, y, 0xDDDDDD); }
-    private int sidebarHeight() { return textElement() ? 360 : element == 7 ? 224 : 160 + (TransportAssets.ICONS.size() + Math.max(1, (sidebarWidth() - 12) / 30) - 1) / Math.max(1, (sidebarWidth() - 12) / 30) * 30; }
+    private int sidebarHeight() {
+        if (textElement()) return element == 0 ? 400 : 360;
+        if (element == 7) return 224;
+        int columns = Math.max(1, (sidebarWidth() - 12) / 30);
+        int extra = element == 4 ? 76 : 0;
+        return 160 + extra + (TransportAssets.ICONS.size() + columns - 1) / columns * 30;
+    }
 
     @Override public void mouseClicked(int x, int y, int button) throws IOException {
         if (hasSubGui()) { super.mouseClicked(x, y, button); return; }
@@ -792,14 +843,16 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
                 draggingSidebar = true; sidebarAt(y); return;
             }
             int logicalY = y + sidebarScroll;
-            // 调色板 16 格 = 2 行（254/272），点到行外一律忽略。
-            if (button == 0 && textElement() && logicalY >= 254 && logicalY < 254 + ((PALETTE.length + 7) / 8) * 18 && x >= 6 && x < 150) {
-                int index = (logicalY - 254) / 18 * 8 + (x - 6) / 18;
+            // 调色板 16 格 = 2 行；行名称元素从 y=294 开始，其余文本从 y=254 开始。
+            int paletteTop = element == 0 ? 294 : 254;
+            if (button == 0 && textElement() && logicalY >= paletteTop && logicalY < paletteTop + ((PALETTE.length + 7) / 8) * 18 && x >= 6 && x < 150) {
+                int index = (logicalY - paletteTop) / 18 * 8 + (x - 6) / 18;
                 if (index < PALETTE.length) { format(PALETTE[index], 0, false); return; }
             }
-            if (button == 0 && element >= 4 && element <= 6 && logicalY >= 154 && y >= 26 && y < this.height - 24) {
+            int iconTop = element == 4 ? 230 : 154;
+            if (button == 0 && element >= 4 && element <= 6 && logicalY >= iconTop && y >= 26 && y < this.height - 24) {
                 int columns = Math.max(1, (sidebarWidth() - 12) / 30);
-                int index = (logicalY - 154) / 30 * columns + (x - 4) / 30;
+                int index = (logicalY - iconTop) / 30 * columns + (x - 4) / 30;
                 if (x >= 4 && x < 4 + columns * 30 && index >= 0 && index < TransportAssets.ICONS.size()) {
                     imageTag().setString(imageKey(), TransportAssets.ICONS.get(index)); changed(element == 4); syncWidgets(); return;
                 }
@@ -933,6 +986,10 @@ public final class TransportScreen extends SubGuiInterface implements IGuiData, 
         boolean keep = name.trim().isEmpty();
         parentLocation.id = own.getInteger("Id");
         if (!keep) parentLocation.name = name;
+        if (own.getBoolean(TransportData.MANUAL_POS) && own.hasKey("PosX", 99)
+                && own.hasKey("PosY", 99) && own.hasKey("PosZ", 99)) {
+            parentLocation.pos = new BlockPos(own.getInteger("PosX"), own.getInteger("PosY"), own.getInteger("PosZ"));
+        }
         TransportData.setLocation(parentLocation, own);
         // 原生页在 setSubGui 之后不会重建控件，它 save() 读的还是旧输入框文本。
         // 不回写的话，可视化编辑改完名字、一关原生页就被旧名字盖回去。

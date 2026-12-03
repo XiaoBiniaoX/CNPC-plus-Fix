@@ -1,0 +1,19 @@
+{
+  "type": "POST",
+  "description": "Bard wand range grids",
+  "shaderResource": "cnpcplus:shaders/post/bard_range.json",
+  "remote": false,
+  "defaultDuration": -1,
+  "supportsMultipleInstances": true,
+  "priority": 1000,
+  "uniforms": [
+    {"name":"WorldPosition","type":"vec3","default":[0,0,0],"min":-30000000,"max":30000000},
+    {"name":"StartHalfSize","type":"vec3","default":[5,3,5],"min":0,"max":1000000},
+    {"name":"StopHalfSize","type":"vec3","default":[10,6,10],"min":0,"max":1000000},
+    {"name":"ShowStop","type":"bool","default":true}
+  ],
+  "samplers": [
+    {"name":"DiffuseSampler","default":"minecraft:main"},
+    {"name":"DepthSampler","default":"minecraft:depth"}
+  ]
+}

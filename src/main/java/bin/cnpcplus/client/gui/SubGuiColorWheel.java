@@ -21,6 +21,7 @@ public class SubGuiColorWheel extends SubGuiInterface implements ITextfieldListe
     protected int rgb;
     private float hue, saturation, value;
     private int dragging;
+    private boolean updatingFields;
     private ResourceLocation wheel;
     public SubGuiColorWheel(int color, IntConsumer accept) {
         this.accept = accept; rgb = color & 0xFFFFFF; fromRgb();
@@ -36,6 +37,10 @@ public class SubGuiColorWheel extends SubGuiInterface implements ITextfieldListe
             field.numbersOnly = true; field.setMinMaxDefault(0, 255, (rgb >> (16 - i * 8)) & 255); field.setMaxStringLength(3);
             addTextField(field);
         }
+        GuiNpcTextField hex = new GuiNpcTextField(13, this, fontRenderer, guiLeft + 154, guiTop + 150, 82, 20,
+                String.format("#%06X", rgb));
+        hex.setMaxStringLength(7);
+        addTextField(hex);
         addButton(new GuiNpcButton(1, guiLeft + 98, guiTop + 208, 100, 20, "gui.done"));
         if (wheel == null) {
             DynamicTexture texture = new DynamicTexture(112, 112);
@@ -56,6 +61,20 @@ public class SubGuiColorWheel extends SubGuiInterface implements ITextfieldListe
         value = hsv[2];
     }
     private void readFields() {
+        if (updatingFields) return;
+        GuiNpcTextField hex = getTextField(13);
+        if (hex != null && (hex.isFocused() || !String.format("#%06X", rgb).equalsIgnoreCase(hex.getText()))) {
+            String raw = hex.getText();
+            String digits = raw.startsWith("#") ? raw.substring(1) : raw;
+            boolean valid = digits.matches("[0-9a-fA-F]{6}");
+            hex.setTextColor(valid ? 0xE0E0E0 : 0xFF7777);
+            if (valid) {
+                int next = Integer.parseInt(digits, 16);
+                if (rgb != next) { rgb = next; fromRgb(); }
+                syncFields(13);
+            }
+            return;
+        }
         int next = rgb;
         for (int i = 0; i < 3; i++) {
             String raw = getTextField(10 + i).getText();
@@ -66,7 +85,7 @@ public class SubGuiColorWheel extends SubGuiInterface implements ITextfieldListe
             if (channel < 0 || channel > 255) continue;
             int shift = 16 - i * 8; next = next & ~(255 << shift) | channel << shift;
         }
-        if (rgb != next) { rgb = next; fromRgb(); }
+        if (rgb != next) { rgb = next; fromRgb(); syncFields(-1); }
     }
     private void pick(int x, int y) {
         if (dragging == 1) {
@@ -74,7 +93,18 @@ public class SubGuiColorWheel extends SubGuiInterface implements ITextfieldListe
             hue = (float) (Math.atan2(dy, dx) / (Math.PI * 2)); saturation = (float) Math.min(1, Math.hypot(dx, dy) / RADIUS);
         } else value = Math.max(0, Math.min(1, 1 - (y - guiTop - 72) / 66f));
         rgb = Color.HSBtoRGB(hue, saturation, value) & 0xFFFFFF;
-        for (int i = 0; i < 3; i++) getTextField(10 + i).setText(Integer.toString(rgb >> (16 - i * 8) & 255));
+        syncFields(-1);
+    }
+    private void syncFields(int editing) {
+        updatingFields = true;
+        try {
+            for (int i = 0; i < 3; i++) if (editing != 10 + i)
+                getTextField(10 + i).setText(Integer.toString(rgb >> (16 - i * 8) & 255));
+            if (editing != 13) {
+                getTextField(13).setText(String.format("#%06X", rgb));
+                getTextField(13).setTextColor(0xE0E0E0);
+            }
+        } finally { updatingFields = false; }
     }
     @Override public void mouseClicked(int x, int y, int button) throws IOException {
         if (button == 0) {
@@ -85,8 +115,9 @@ public class SubGuiColorWheel extends SubGuiInterface implements ITextfieldListe
         super.mouseClicked(x, y, button);
     }
     @Override public void unFocused(GuiNpcTextField field) {
+        if (field.getId() == 13) { readFields(); return; }
         readFields(); int channel = field.getId() - 10;
-        field.setText(Integer.toString(rgb >> (16 - channel * 8) & 255));
+        if (channel >= 0 && channel < 3) field.setText(Integer.toString(rgb >> (16 - channel * 8) & 255));
     }
     @Override public void buttonEvent(GuiButton button) { if (button.id == 1) close(); }
     @Override public void save() {
@@ -115,7 +146,6 @@ public class SubGuiColorWheel extends SubGuiInterface implements ITextfieldListe
                 Color.HSBtoRGB(hue, saturation, 1 - y / 66f));
         int vy = guiTop + 72 + Math.round((1 - value) * 66);
         drawRect(guiLeft + 243, vy - 1, guiLeft + 265, vy + 2, 0xFFFFFFFF);
-        drawString(fontRenderer, String.format("#%06X", rgb), guiLeft + 154, guiTop + 154, 0xFFFFFF);
         drawRect(guiLeft + 57, guiTop + 184, guiLeft + 239, guiTop + 195, 0xFF000000 | rgb);
     }
 }

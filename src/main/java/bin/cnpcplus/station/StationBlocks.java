@@ -48,6 +48,8 @@ public final class StationBlocks extends BlockHorizontal {
     }
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
     @Override public boolean isFullCube(IBlockState state) { return false; }
+    @Override @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
+    public BlockRenderLayer getRenderLayer() { return campfire ? BlockRenderLayer.CUTOUT : BlockRenderLayer.SOLID; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
         if (campfire) return new AxisAlignedBB(0, 0, 0, 1, .4375, 1);
         return state.getValue(FACING).getAxis() == EnumFacing.Axis.X

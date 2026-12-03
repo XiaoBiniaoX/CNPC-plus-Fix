@@ -5,12 +5,15 @@ import bin.cnpcplus.craftingview.network.CraftingViewNetwork;
 import bin.cnpcplus.mixin.wand.IScrollPosition;
 import bin.cnpcplus.transport.client.Pinyin;
 import bin.cnpcplus.wand.PacketWandNpc;
+import bin.cnpcplus.api.preview.ClientClonePreviewApi;
 import java.util.*;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiYesNo;
 import net.minecraft.client.gui.GuiYesNoCallback;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ResourceLocation;
 import noppes.npcs.CustomItems;
 import noppes.npcs.client.Client;
 import noppes.npcs.client.gui.GuiNpcMobSpawnerAdd;
@@ -28,11 +31,14 @@ public final class GuiWandNpcList extends GuiNPCInterface implements IScrollData
     private String search = "";
     private GuiCustomScroll list;
     private EntityNPCInterface preview;
+    private ClientClonePreviewApi.Preview modelPreview;
     private boolean frozen;
+    private boolean copyRiders;
+    private Boolean hasRiders;
     private int previewId = -1;
     private long previewRequest, copyRequest;
     private final long opened = System.nanoTime();
-    public GuiWandNpcList() { copying = player.getHeldItemMainhand().getItem() == CustomItems.cloner; xSize = 420; ySize = 222; setBackground("menubg.png"); closeOnEsc = true; }
+    public GuiWandNpcList() { copying = player.getHeldItemMainhand().getItem() == CustomItems.cloner; copyRiders = bin.cnpcplus.clone.CloneMounts.copyRiders(player.getHeldItemMainhand()); xSize = 420; ySize = 222; setBackground("menubg.png"); closeOnEsc = true; }
     @Override public void initPacket() { Client.sendData(EnumPacketServer.RemoteNpcsGet); }
     @Override public void initGui() {
         super.initGui();
@@ -82,7 +88,11 @@ public final class GuiWandNpcList extends GuiNPCInterface implements IScrollData
         addButton(new GuiNpcButton(1, guiLeft + 330, guiTop + 30, 82, 20, "gui.remove"));
         addButton(new GuiNpcButton(4, guiLeft + 330, guiTop + 54, 82, 20, "remote.tp"));
         addButton(new GuiNpcButton(6, guiLeft + 330, guiTop + 78, 82, 20, "cnpcplus.wand.refresh"));
-        if (!copying) {
+        if (copying) {
+            addLabel(new GuiNpcLabel(8, "cnpcplus.clone.copyRiders", guiLeft + 330, guiTop + 112));
+            addButton(new GuiNpcButton(8, guiLeft + 330, guiTop + 128, 82, 20,
+                    new String[]{"gui.no", "gui.yes"}, copyRiders ? 1 : 0));
+        } else {
             addButton(new GuiNpcButton(2, guiLeft + 330, guiTop + 110, 82, 20, "remote.reset"));
             addButton(new GuiNpcButton(5, guiLeft + 330, guiTop + 134, 82, 20, "remote.resetall"));
             addButton(new GuiNpcButton(3, guiLeft + 330, guiTop + 158, 82, 20, "remote.freeze"));
@@ -105,7 +115,9 @@ public final class GuiWandNpcList extends GuiNPCInterface implements IScrollData
             getButton(id).setEnabled(id == 0 && copyRequest != 0 ? false : id == 1 || id == 2 ? !selected.isEmpty() : selected.size() == 1);
         int id = selected.size() == 1 ? selected.iterator().next() : -1;
         if (id == previewId) return;
-        previewId = id; preview = null; previewRequest = System.nanoTime();
+        if (modelPreview != null) modelPreview.close();
+        modelPreview = null;
+        previewId = id; preview = null; hasRiders = null; previewRequest = System.nanoTime();
         if (id >= 0) CraftingViewNetwork.CHANNEL.sendToServer(new PacketWandNpc(id, 0, previewRequest, 0, ""));
     }
     @Override public void cnpcplus$receive(PacketWandNpc packet) {
@@ -115,9 +127,23 @@ public final class GuiWandNpcList extends GuiNPCInterface implements IScrollData
         }
         if (packet.action != 0 && packet.action != 4 || packet.id != previewId || packet.request != previewRequest) return;
         frozen = packet.snapshot != null && packet.snapshot.getBoolean("CNPCPlusFrozen");
+        hasRiders = packet.snapshot == null ? null : packet.snapshot.getBoolean("CNPCPlusHasRiders");
         if (getButton(7) != null) getButton(7).setDisplayText(frozen ? "cnpcplus.wand.unfreezeOne" : "cnpcplus.wand.freezeOne");
-        Entity entity = packet.snapshot == null ? null : EntityList.createEntityFromNBT(packet.snapshot.copy(), mc.world);
+        Entity entity = packet.snapshot == null ? null : createPreviewEntity(packet.snapshot);
         preview = entity instanceof EntityNPCInterface ? (EntityNPCInterface) entity : null;
+        if (modelPreview != null) modelPreview.close();
+        modelPreview = preview == null ? null : ClientClonePreviewApi.prepare(preview, packet.snapshot);
+    }
+    private Entity createPreviewEntity(NBTTagCompound tag) {
+        String type = tag.getString("CNPCPlusPreviewType");
+        if (!type.isEmpty()) {
+            Entity value = EntityList.createEntityByIDFromName(new ResourceLocation(type), mc.world);
+            if (value instanceof EntityNPCInterface) {
+                ((EntityNPCInterface) value).readSpawnData(tag);
+                return value;
+            }
+        }
+        return EntityList.createEntityFromNBT(tag.copy(), mc.world);
     }
     @Override public void setData(Vector<String> names, HashMap<String, Integer> values) { data.clear(); data.putAll(values); filter(); }
     @Override public void setSelected(String label) { if (getButton(3) != null) getButton(3).setDisplayText(label); }
@@ -135,13 +161,21 @@ public final class GuiWandNpcList extends GuiNPCInterface implements IScrollData
             case 5: if (!copying) for (int id : new HashSet<>(data.values())) Client.sendData(EnumPacketServer.RemoteReset, id); break;
             case 6: copyRequest = 0; previewId = -1; selectionChanged(); Client.sendData(EnumPacketServer.RemoteNpcsGet); break;
             case 7: if (!copying && ids.size() == 1) { previewRequest = System.nanoTime(); CraftingViewNetwork.CHANNEL.sendToServer(new PacketWandNpc(ids.get(0), 4, previewRequest, 0, "")); } break;
+            case 8:
+                if (!copying) break;
+                copyRiders = ((GuiNpcButton) button).getValue() == 1;
+                bin.cnpcplus.clone.CloneMounts.setCopyRiders(player.getHeldItemMainhand(), copyRiders);
+                PacketWandNpc update = new PacketWandNpc(-1, 5, 0, 0, "");
+                update.snapshot = new NBTTagCompound(); update.snapshot.setBoolean(bin.cnpcplus.clone.CloneMounts.COPY_RIDERS, copyRiders);
+                CraftingViewNetwork.CHANNEL.sendToServer(update);
+                break;
             default: break;
         }
     }
     @Override public void confirmClicked(boolean yes, int id) {
         if (yes) {
             for (int entity : deleting) Client.sendData(EnumPacketServer.RemoteDelete, entity);
-            data.values().removeIf(deleting::contains); selected.removeAll(deleting); previewId = -1;
+            data.values().removeIf(deleting::contains); selected.removeAll(deleting);
         }
         displayGuiScreen(this);
     }
@@ -153,11 +187,19 @@ public final class GuiWandNpcList extends GuiNPCInterface implements IScrollData
     @Override public void scrollDoubleClicked(String label, GuiCustomScroll scroll) { }
     @Override public void drawScreen(int x, int y, float partial) {
         super.drawScreen(x, y, partial);
-        if (preview != null && !hasSubGui()) {
-            int oldX = mouseX, oldY = mouseY; mouseX = guiLeft + 62; mouseY = guiTop + 122;
-            drawNpc(preview, 62, 182, 1.7F, (int)((System.nanoTime() - opened) / 1_000_000_000.0 * 12) % 360);
-            mouseX = oldX; mouseY = oldY;
+        if (modelPreview != null && !hasSubGui()) {
+            modelPreview.render(new ClientClonePreviewApi.View(this, guiLeft + 8, guiTop + 28, 108, 158,
+                    (int)((System.nanoTime() - opened) / 1_000_000_000.0 * 12) % 360, 1.7F));
         }
+        if (copying && hasRiders != null && !hasSubGui())
+            mc.fontRenderer.drawString(net.minecraft.client.resources.I18n.format(hasRiders
+                    ? "cnpcplus.clone.ridersYes" : "cnpcplus.clone.ridersNo"), guiLeft + 8, guiTop + 28, 0x35D6E8);
     }
     @Override public void save() { }
+    @Override public void onGuiClosed() {
+        if (modelPreview != null) modelPreview.close();
+        modelPreview = null;
+        previewId = -1; previewRequest = 0; preview = null;
+        super.onGuiClosed();
+    }
 }

@@ -32,7 +32,9 @@ public abstract class MixinCloneMountCapture {
                 || !CustomNpcsPermissions.hasPermission(event.getEntityPlayer(), CustomNpcsPermissions.NPC_CLONE)) return;
         EntityPlayerMP player = (EntityPlayerMP) event.getEntityPlayer();
         try {
-            NBTTagCompound tag = CloneMounts.capture(event.getTarget()); ServerCloneController.Instance.cleanTags(tag);
+            NBTTagCompound tag = CloneMounts.captureForEditor(event.getTarget(),
+                    CloneMounts.copyRiders(event.getEntityPlayer().getHeldItemMainhand()));
+            ServerCloneController.Instance.cleanTags(tag);
             if (Server.sendDataChecked(player, EnumPacketClient.CLONE, tag)) PlayerData.get(player).cloned = tag;
             else player.sendMessage(new TextComponentString("骑乘组合过大，保留原克隆"));
         } catch (IOException | RuntimeException error) {

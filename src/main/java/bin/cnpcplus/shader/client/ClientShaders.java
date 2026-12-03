@@ -1,6 +1,7 @@
 package bin.cnpcplus.shader.client;
 
 import bin.cnpcplus.CnpcPlus;
+import bin.cnpcplus.bard.client.BardRangeOverlay;
 import bin.cnpcplus.shader.*;
 import bin.cnpcplus.shader.ShaderManager;
 import bin.cnpcplus.craftingview.network.CraftingViewNetwork;
@@ -107,7 +108,7 @@ public final class ClientShaders {
         if (OpenGlHelper.glGetProgrami(shader.getProgram(),OpenGlHelper.GL_LINK_STATUS) == 0) throw new IllegalArgumentException("Shader link failed: " + OpenGlHelper.glGetProgramInfoLog(shader.getProgram(),32768));
         if (((ShaderProgramAccess)shader).cnpcplus$samplerNames().size() > 8) throw new IllegalArgumentException("At most 8 GPU samplers");
     }
-    public static boolean unload(String id) { renderThread(); if (CONTROLLER.isActive(id) || OBJECTS.values().stream().anyMatch(c -> c.isActive(id))) return false; Gpu gpu = LOADED.remove(id); if (gpu == null) return false; try (PostRenderState state = new PostRenderState()) { gpu.close(); } return true; }
+    public static boolean unload(String id) { renderThread(); if (CONTROLLER.isActive(id) || BardRangeOverlay.isActive(id) || OBJECTS.values().stream().anyMatch(c -> c.isActive(id))) return false; Gpu gpu = LOADED.remove(id); if (gpu == null) return false; try (PostRenderState state = new PostRenderState()) { gpu.close(); } return true; }
     public static boolean reload(String id) { renderThread(); id = ShaderDefinition.resource(id); FAILURES.remove(id); Gpu gpu = LOADED.remove(id); if (gpu != null) { try (PostRenderState state = new PostRenderState()) { gpu.close(); } } return load(id); }
     public static void reloadAll() {
         renderThread(); clear(); MANAGER = new ShaderManager(); IResourceManager resources = Minecraft.getMinecraft().getResourceManager();
@@ -155,6 +156,7 @@ public final class ClientShaders {
     }
     public static void clear() {
         renderThread();
+        BardRangeOverlay.clear();
         if (OpenGlHelper.shadersSupported) try (PostRenderState state = new PostRenderState()) { CONTROLLER.instances.clear(); OBJECTS.clear(); LOADED.values().forEach(Gpu::close); LOADED.clear(); TARGETS.clear(); PIPELINE.close(); }
         else { CONTROLLER.instances.clear(); OBJECTS.clear(); LOADED.clear(); TARGETS.clear(); }
         FAILURES.clear(); TEXTURE_KEYS.clear(); currentPost = null; currentPass = null; postAfterWorld = false; world = null; player = null;
@@ -186,16 +188,23 @@ public final class ClientShaders {
             if (worldDraw == main.framebufferObject) PIPELINE.captureDepth(worldDraw,0,0,main.framebufferWidth,main.framebufferHeight);
             else { java.nio.IntBuffer viewport = BufferUtils.createIntBuffer(16); GL11.glGetInteger(GL11.GL_VIEWPORT,viewport); PIPELINE.captureDepth(worldDraw,viewport.get(0),viewport.get(1),viewport.get(2),viewport.get(3)); }
             postAfterWorld = true;
-        } catch (RuntimeException error) { for (ShaderInstance instance : CONTROLLER.instances.values()) if (instance.isActive()) fail(instance,error.toString()); }
+        } catch (RuntimeException error) { for (ShaderInstance instance : postInstances()) if (instance.isActive()) fail(instance,error.toString()); }
     }
 
     public static void beginFrame() {
         postAfterWorld = false; PIPELINE.beginFrame();
-        PIPELINE.retireHistories(CONTROLLER.instances);
+        Map<UUID, ShaderInstance> instances = new LinkedHashMap<>();
+        for (ShaderInstance instance : postInstances()) instances.put(instance.token, instance);
+        PIPELINE.retireHistories(instances);
+    }
+    private static Collection<ShaderInstance> postInstances() {
+        List<ShaderInstance> instances = new ArrayList<>(CONTROLLER.instances.values());
+        instances.addAll(BardRangeOverlay.instances());
+        return instances;
     }
     private static boolean hasPost() {
         boolean found = false;
-        for (ShaderInstance instance : CONTROLLER.instances.values()) if (instance.isActive()) {
+        for (ShaderInstance instance : postInstances()) if (instance.isActive()) {
             if (FAILURES.containsKey(instance.getId())) fail(instance,FAILURES.get(instance.getId()));
             else if (load(instance.getId())) found = true; else fail(instance,FAILURES.get(instance.getId()));
         }
@@ -215,7 +224,7 @@ public final class ClientShaders {
         try (PostRenderState state = new PostRenderState()) {
             PIPELINE.captureScene(main);
             boolean rendered = false;
-            ShaderInstance[] effects = CONTROLLER.getAllInstances(); Arrays.sort(effects,Comparator.comparingInt(ShaderInstance::getPriority));
+            ShaderInstance[] effects = postInstances().toArray(new ShaderInstance[0]); Arrays.sort(effects,Comparator.comparingInt(ShaderInstance::getPriority));
             for (ShaderInstance instance : effects) {
                 if (!instance.isActive() || FAILURES.containsKey(instance.getId())) continue;
                 currentPost = instance; Gpu gpu = LOADED.get(instance.getId());

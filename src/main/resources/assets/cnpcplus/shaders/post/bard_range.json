@@ -1,0 +1,7 @@
+{
+  "targets":["swap"],
+  "passes":[
+    {"name":"cnpcplus:bard_range","intarget":"minecraft:main","outtarget":"swap"},
+    {"name":"cnpcplus:legacy_copy","intarget":"swap","outtarget":"minecraft:main"}
+  ]
+}

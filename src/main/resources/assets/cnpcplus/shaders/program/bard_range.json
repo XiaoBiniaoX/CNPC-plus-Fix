@@ -1,0 +1,15 @@
+{
+  "vertex":"cnpcplus:legacy_blit",
+  "fragment":"cnpcplus:bard_range",
+  "attributes":[],
+  "samplers":[{"name":"DiffuseSampler"},{"name":"DepthSampler"}],
+  "uniforms":[
+    {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"OutSize","type":"float","count":2,"values":[1,1]},
+    {"name":"InverseWorldViewProjection","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"CameraRelativeWorldPosition","type":"float","count":3,"values":[0,0,0]},
+    {"name":"StartHalfSize","type":"float","count":3,"values":[5,3,5]},
+    {"name":"StopHalfSize","type":"float","count":3,"values":[10,6,10]},
+    {"name":"ShowStop","type":"int","count":1,"values":[1]}
+  ]
+}

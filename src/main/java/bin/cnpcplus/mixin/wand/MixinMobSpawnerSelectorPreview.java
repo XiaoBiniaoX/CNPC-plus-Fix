@@ -25,9 +25,10 @@ public abstract class MixinMobSpawnerSelectorPreview extends SubGuiInterface imp
     @Override public void drawScreen(int x, int y, float partial) {
         super.drawScreen(x, y, partial);
         cnpcplus$preview.select(isServer ? 2 : 0, 0, activeTab, getSelected(), this::getCompound);
-        cnpcplus$preview.render(this, 211, 208, 1.1F);
+        cnpcplus$preview.render(this, 171, 129, 80, 84);
     }
     @Override public void cnpcplus$receive(PacketWandNpc packet) { cnpcplus$preview.receive(packet); }
     @Inject(method = "save", at = @At("HEAD"), require = 1)
     private void cnpcplus$close(CallbackInfo ci) { cnpcplus$preview.clear(); }
+    @Override public void onGuiClosed() { cnpcplus$preview.clear(); super.onGuiClosed(); }
 }

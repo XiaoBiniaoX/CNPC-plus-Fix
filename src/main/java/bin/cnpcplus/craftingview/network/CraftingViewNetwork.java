@@ -51,5 +51,6 @@ public final class CraftingViewNetwork {
         CHANNEL.registerMessage(bin.cnpcplus.shader.ShaderCatalogPacket.Handler.class, bin.cnpcplus.shader.ShaderCatalogPacket.class, nextId++, Side.SERVER);
         CHANNEL.registerMessage(bin.cnpcplus.quest.QuestRecipeCatalogPacket.Handler.class, bin.cnpcplus.quest.QuestRecipeCatalogPacket.class, nextId++, Side.SERVER);
         CHANNEL.registerMessage(bin.cnpcplus.quest.QuestRecipeCatalogPacket.ClientHandler.class, bin.cnpcplus.quest.QuestRecipeCatalogPacket.class, nextId++, Side.CLIENT);
+        bin.cnpcplus.clone.CloneEditorNetwork.register(CHANNEL, nextId);
     }
 }

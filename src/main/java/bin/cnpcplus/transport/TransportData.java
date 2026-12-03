@@ -18,6 +18,8 @@ public final class TransportData {
      * 一起带回来，服务端据此识别"这是旧快照"，避免把新名字回退。
      */
     public static final String NAME_STAMP = "NameStamp";
+    /** 只有编辑页明确改过坐标时才允许客户端快照回写原生落点。 */
+    public static final String MANUAL_POS = "CnpcplusManualPos";
     private static final Map<TransportLocation, NBTTagCompound> LOCATIONS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<TransportCategory, NBTTagCompound> PANELS = Collections.synchronizedMap(new WeakHashMap<>());
     private TransportData() { }
@@ -102,6 +104,7 @@ public final class TransportData {
         int size = source.hasKey("TextSize", 99) ? source.getInteger("TextSize") : -1;
         tag.setInteger("TextSize", size <= 0 ? -1 : Math.max(6, Math.min(48, size)));
         tag.setInteger(NAME_STAMP, Math.max(0, source.getInteger(NAME_STAMP)));
+        if (source.getBoolean(MANUAL_POS)) tag.setBoolean(MANUAL_POS, true);
         if (source.hasUniqueId(TransportOwnership.KEY)) tag.setUniqueId(TransportOwnership.KEY, source.getUniqueId(TransportOwnership.KEY));
         // -1 = 没被拖动过，客户端按名字 A-Z 排；拖动后写 0..n-1，随 transport.dat 落盘。
         if (source.hasKey("Order", 99) && source.getInteger("Order") >= 0)
@@ -134,6 +137,7 @@ public final class TransportData {
         NBTTagCompound previous = LOCATIONS.get(location);
         if (previous != null && previous.hasUniqueId(TransportOwnership.KEY))
             clean.setUniqueId(TransportOwnership.KEY, previous.getUniqueId(TransportOwnership.KEY));
+        if (previous != null && previous.getBoolean(MANUAL_POS)) clean.setBoolean(MANUAL_POS, true);
         LOCATIONS.put(location, clean);
     }
     public static int stamp(TransportLocation location) {
@@ -163,6 +167,12 @@ public final class TransportData {
         if (!tag.hasKey("Order")) tag.setInteger("Order", -1); // UI sentinel only, not transport.dat.
         tag.setInteger("Id", location.id);
         tag.setString("Name", location.name);
+        if (location.pos != null) {
+            tag.setInteger("PosX", location.pos.getX());
+            tag.setInteger("PosY", location.pos.getY());
+            tag.setInteger("PosZ", location.pos.getZ());
+        }
+        tag.setBoolean(MANUAL_POS, location(location).getBoolean(MANUAL_POS));
         tag.setInteger(NAME_STAMP, stamp(location));
         return tag;
     }

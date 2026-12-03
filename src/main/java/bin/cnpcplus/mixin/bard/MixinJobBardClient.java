@@ -1,6 +1,7 @@
 package bin.cnpcplus.mixin.bard;
 
 import bin.cnpcplus.bard.BardLoopKeeper;
+import bin.cnpcplus.bard.BardRangeGuard;
 import bin.cnpcplus.bard.BardLoopStore;
 import bin.cnpcplus.bard.SongListStore;
 import bin.cnpcplus.config.CnpcPlusConfig;
@@ -28,18 +29,17 @@ import java.util.List;
  * distance rules (min/maxRange, nearest bard wins) and fallback to the vanilla
  * single song when the playlist is empty.
  *
- * 循环播放（哈基彬的需求，3.4.0 新增）：
- *  - 开了循环后，无论有没有设置离开触发距离，BGM 都不断掉，而是继续循环
- *    当前这一首（自然放完就重播同一首），不切歌。
+ * 循环播放：
+ *  - 开了循环后，离开 minRange 不会切歌，而是继续循环当前曲；启用 hasOffRange 时
+ *    仍由原版 maxRange AABB 停止，停播距离不能被循环覆盖。
  *  - 切歌（按权重换下一首）只在触发距离（minRange）内生效。
  *  - 玩家走进另一个吟游诗人的范围时，停旧播新，避免 BGM 空窗。
  *
  * 三处原有断歌源与对应处理：
- *  1. hasOffRange + 超出 maxRange → 原本无条件 stopMusic；循环时跳过。
+ *  1. hasOffRange + 超出 maxRange → 停止当前歌曲，循环也遵守此条件。
  *  2. 超出 minRange 且本诗人的歌刚放完 → 原本 stop 并不再续播；
  *     循环时改为重播当前曲。
- *  3. JobBard.delete()（实体卸载/死亡时按 hasOffRange 停歌）
- *     由 MixinJobBardLoopDelete 单独处理。
+ *  3. 全局续播器在诗人停止 tick 后接管；它也必须检查 hasOffRange/maxRange。
  *
  * <h3>播放权转移（3.4.1 修复，别再删）</h3>
  * 本类用 {@code ci.cancel()} 接管了整个 onLivingUpdate，因此必须自己复刻
@@ -137,9 +137,8 @@ public class MixinJobBardClient {
             // 只要这只诗人还在 tick，兜底续播器就不插手（分工见 BardLoopKeeper 类注释）。
             if (mine) BardLoopKeeper.heartbeat(self);
 
-            // 断歌源 1：离开距离。开了循环就不因距离停歌，保持当前这首继续放。
-            if (mine && active && self.hasOffRange && !looping
-                    && distSq > (double) (self.maxRange * self.maxRange)) {
+            // 停止激活距离同样约束循环播放；判定复用原版JobBard的扩展AABB范围。
+            if (mine && BardRangeGuard.outsideStopRange(self, player)) {
                 mcClass.getMethod("stopMusic").invoke(c);
                 BardLoopKeeper.clear();
                 return;
@@ -170,7 +169,7 @@ public class MixinJobBardClient {
                 if (distSq > otherDistSq - 4.0) return;
             }
 
-            // 断歌源 2：超出触发距离。循环时不掐掉当前曲，只是不再开新曲。
+            // 断歌源 2：超出触发距离。循环时不切新曲，而是重播当前曲。
             if (!inMinRange) {
                 if (looping && mine && !active && !this.cnpcplus$lastPicked.isEmpty()) {
                     if (CnpcPlusConfig.getBardVolume() <= 0.0F) return;
