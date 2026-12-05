@@ -413,6 +413,7 @@ cnpcplus.hitbox.shadow.2=50%
 cnpcplus.hitbox.shadow.3=75%
 cnpcplus.hitbox.shadow.4=100%
 cnpcplus.hitbox.shadow.tooltip=Shadow size relative to the model's native shadow (0% hides it)
+cnpcplus.visibility.tooltip=Conditions are checked per player: Yes/Partly shows the NPC when they match; No hides it when they match. Without conditions, the selected visibility applies. Spectators and players holding the NPC Wand in their main hand can see hidden NPCs.
 cnpcplus.resistance.knockback=Knockback
 cnpcplus.resistance.in_fire=Fire contact
 cnpcplus.resistance.lightning_bolt=Lightning

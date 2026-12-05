@@ -39,7 +39,7 @@ public abstract class MixinScriptContainerDiagnostic {
         ScriptContainer page = (ScriptContainer)(Object)this;
         ScriptHooks.observe(page, type, event);
         bin.cnpcplus.script.tools.ScriptScope.observe(page, handler, event);
-        if (bin.cnpcplus.script.ScriptRuntimeHost.run(page, type, event, new HashMap<>(Data))) {
+        if (bin.cnpcplus.script.ScriptRuntimeHost.run(page, type, event, Data)) {
             bin.cnpcplus.script.tools.ScriptScope.leave();
             ci.cancel();
         }

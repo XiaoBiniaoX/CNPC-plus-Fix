@@ -347,6 +347,7 @@ cnpcplus.hitbox.shadow.2=50%
 cnpcplus.hitbox.shadow.3=75%
 cnpcplus.hitbox.shadow.4=100%
 cnpcplus.hitbox.shadow.tooltip=Размер относительно исходной тени модели (0% скрывает тень)
+cnpcplus.visibility.tooltip=Условия проверяются для каждого игрока: Да/Частично показывает NPC при выполнении условий; Нет скрывает его. Без условий действует выбранная видимость. Наблюдатели и игроки с жезлом NPC в основной руке видят скрытых NPC.
 cnpcplus.resistance.knockback=Отбрасывание
 cnpcplus.resistance.in_fire=Контакт с огнём
 cnpcplus.resistance.lightning_bolt=Молния

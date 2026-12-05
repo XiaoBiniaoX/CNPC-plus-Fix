@@ -1,11 +1,13 @@
 package bin.cnpcplus.mixin.lifecycle;
 
 import bin.cnpcplus.data.NpcHitboxStore;
+import bin.cnpcplus.data.NpcVisibility;
 import java.util.Collections;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.resources.I18n;
 import net.minecraftforge.fml.client.config.GuiUtils;
 import noppes.npcs.client.gui.mainmenu.GuiNpcDisplay;
+import noppes.npcs.client.gui.SubGuiNpcAvailability;
 import noppes.npcs.client.gui.util.GuiNPCInterface2;
 import noppes.npcs.client.gui.util.GuiNpcButton;
 import noppes.npcs.client.gui.util.GuiNpcLabel;
@@ -20,7 +22,9 @@ public abstract class MixinGuiNpcDisplayHitbox extends GuiNPCInterface2 {
     protected MixinGuiNpcDisplayHitbox(noppes.npcs.entity.EntityNPCInterface npc) { super(npc); }
     @Inject(method = "func_73866_w_", at = @At("TAIL"), require = 1)
     private void cnpcplus$fields(CallbackInfo ci) {
+        getButton(7).x = guiLeft + 40;
         getButton(7).width = 42;
+        addButton(new GuiNpcButton(16, guiLeft + 84, getButton(7).y, 78, 20, "availability.name"));
         GuiButton button = getButton(13);
         buttonList.remove(button);
         addButton(new GuiNpcButton(13, guiLeft + 208, button.y, 65, 20,
@@ -55,6 +59,11 @@ public abstract class MixinGuiNpcDisplayHitbox extends GuiNPCInterface2 {
     }
     @Inject(method = "func_146284_a", at = @At("HEAD"), cancellable = true, require = 1)
     private void cnpcplus$toggle(GuiButton button, CallbackInfo ci) {
+        if (button.id == 16) {
+            GuiNpcTextField.unfocus();
+            setSubGui(new SubGuiNpcAvailability(NpcVisibility.get(npc.display)));
+            ci.cancel(); return;
+        }
         if (button.id >= 430 && button.id <= 434) {
             GuiNpcTextField.unfocus(); NpcHitboxStore.shadow(npc.display, (button.id - 430) * .25f);
             for (int i = 0; i <= 4; i++) getButton(430 + i).enabled = button.id != 430 + i;
@@ -70,6 +79,8 @@ public abstract class MixinGuiNpcDisplayHitbox extends GuiNPCInterface2 {
         super.drawScreen(mx, my, partial);
         if (hasSubGui()) return;
         GuiButton button = getButton(13);
+        if (mx >= guiLeft + 5 && mx < guiLeft + 162 && my >= button.y && my < button.y + 20)
+            GuiUtils.drawHoveringText(Collections.singletonList(I18n.format("cnpcplus.visibility.tooltip")), mx, my, width, height, 250, getFontRenderer());
         if (mx >= guiLeft + 230 && mx < guiLeft + 410 && my >= button.y + 23 && my < button.y + 43)
             GuiUtils.drawHoveringText(Collections.singletonList(I18n.format("cnpcplus.hitbox.shadow.tooltip")), mx, my, width, height, 230, getFontRenderer());
         if (!npc.display.getHasHitbox()) return;

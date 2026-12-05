@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
@@ -57,6 +58,7 @@ public final class ScriptRuntimeHost {
     }
 
     private static final Map<ScriptContainer, State> STATES = Collections.synchronizedMap(new WeakHashMap<ScriptContainer, State>());
+    private static final Map<ScriptContainer, SourceFingerprint> SOURCES = Collections.synchronizedMap(new WeakHashMap<ScriptContainer, SourceFingerprint>());
     private static final Map<ScriptContainer, String> MISSING = Collections.synchronizedMap(new WeakHashMap<ScriptContainer, String>());
     private static final Map<ScriptContainer, List<ScriptDiagnosticApi.Diagnostic>> PUBLIC_DIAGNOSTICS =
             Collections.synchronizedMap(new WeakHashMap<ScriptContainer, List<ScriptDiagnosticApi.Diagnostic>>());
@@ -313,6 +315,7 @@ public final class ScriptRuntimeHost {
                 ScriptDiagnostics.clear(entry.getKey());
             }
             STATES.clear();
+            SOURCES.clear();
             MISSING.clear();
             PUBLIC_DIAGNOSTICS.clear();
         }
@@ -502,11 +505,38 @@ public final class ScriptRuntimeHost {
     }
 
     private static String sourceFingerprint(ScriptContainer page) {
-        StringBuilder value = new StringBuilder(SourceUnit.normalizeText(page.script));
         ScriptController controller = ScriptController.Instance;
-        for (String path : page.scripts) value.append('\u0000').append(path).append('\u0000')
-                .append(controller == null ? "" : SourceUnit.normalizeText(controller.scripts.get(path)));
-        return ScriptDiagnostic.hash(value.toString());
+        SourceFingerprint cached = SOURCES.get(page);
+        if (cached != null && cached.matches(page, controller)) return cached.hash;
+        SourceFingerprint current = new SourceFingerprint(page, controller);
+        SOURCES.put(page, current);
+        return current.hash;
+    }
+
+    /** Public CNPC fields and linked sources can change in place; compare their inputs before hashing. */
+    private static final class SourceFingerprint {
+        final String script, hash;
+        final List<String> paths, texts;
+
+        SourceFingerprint(ScriptContainer page, ScriptController controller) {
+            script = page.script;
+            paths = new ArrayList<>(page.scripts);
+            texts = new ArrayList<>(paths.size());
+            StringBuilder value = new StringBuilder(SourceUnit.normalizeText(script));
+            for (String path : paths) {
+                String text = controller == null ? null : controller.scripts.get(path);
+                texts.add(text);
+                value.append('\u0000').append(path).append('\u0000').append(SourceUnit.normalizeText(text));
+            }
+            hash = ScriptDiagnostic.hash(value.toString());
+        }
+
+        boolean matches(ScriptContainer page, ScriptController controller) {
+            if (!Objects.equals(script, page.script) || !paths.equals(page.scripts)) return false;
+            for (int i = 0; i < paths.size(); i++)
+                if (!Objects.equals(texts.get(i), controller == null ? null : controller.scripts.get(paths.get(i)))) return false;
+            return true;
+        }
     }
 
     private static SourceUnit findSource(SourceBundle source, String sourceId) {

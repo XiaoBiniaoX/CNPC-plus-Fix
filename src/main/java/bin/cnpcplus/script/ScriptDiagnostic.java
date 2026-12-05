@@ -3,8 +3,7 @@ package bin.cnpcplus.script;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import com.google.common.hash.Hashing;
 import java.util.regex.*;
 import javax.script.ScriptException;
 
@@ -68,13 +67,7 @@ public final class ScriptDiagnostic {
     }
     public boolean matches(String text) { return hash.equals(hash(text)); }
     public static String hash(String text) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(
-                    bin.cnpcplus.api.script.SourceUnit.normalizeText(text).getBytes(StandardCharsets.UTF_8));
-            StringBuilder out = new StringBuilder();
-            for (byte b : digest) out.append(String.format("%02x", b & 255));
-            return out.toString();
-        } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+        return Hashing.sha256().hashString(bin.cnpcplus.api.script.SourceUnit.normalizeText(text), StandardCharsets.UTF_8).toString();
     }
     public static int[] range(String text, int line) {
         if (line < 1) return new int[]{-1, -1};

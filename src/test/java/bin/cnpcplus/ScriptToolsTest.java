@@ -13,6 +13,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class ScriptToolsTest {
+    @Test public void sourceHashesPreserveSha256AndNormalizedText() {
+        assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", bin.cnpcplus.script.ScriptDiagnostic.hash(null));
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", bin.cnpcplus.script.ScriptDiagnostic.hash("abc"));
+        assertEquals(bin.cnpcplus.script.ScriptDiagnostic.hash("脚本😀\nx\n"), bin.cnpcplus.script.ScriptDiagnostic.hash("脚本😀\r\nx\r"));
+        assertFalse(bin.cnpcplus.script.ScriptDiagnostic.hash("abc").equals(bin.cnpcplus.script.ScriptDiagnostic.hash("abd")));
+    }
+
     @Test public void addonRuntimeRegistrationIsLazyAndNamespaced() {
         java.util.concurrent.atomic.AtomicInteger created = new java.util.concurrent.atomic.AtomicInteger();
         LanguageDescriptor descriptor = new LanguageDescriptor("contracttest:lazy", "Lazy Test", "",

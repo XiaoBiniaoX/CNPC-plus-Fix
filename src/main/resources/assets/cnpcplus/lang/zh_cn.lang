@@ -413,6 +413,7 @@ cnpcplus.hitbox.shadow.2=50%
 cnpcplus.hitbox.shadow.3=75%
 cnpcplus.hitbox.shadow.4=100%
 cnpcplus.hitbox.shadow.tooltip=相对于模型原生阴影的大小（0%隐藏阴影）
+cnpcplus.visibility.tooltip=可用条件按每位玩家分别判断：选“是/半透明”时满足条件才显示；选“否”时满足条件则隐藏。不设条件时保持所选显示状态。旁观者或主手持NPC魔杖可查看隐藏NPC。
 cnpcplus.resistance.knockback=击退抗性
 cnpcplus.resistance.in_fire=接触火焰
 cnpcplus.resistance.lightning_bolt=雷击
