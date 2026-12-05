@@ -41,6 +41,7 @@ public class GuiTransportRowButton extends GuiButtonNop {
         }
 
         var pose = graphics.pose();
+        top.cnpcplus.client.gui.ButtonFeedback.begin(this, graphics);
         pose.pushPose();
         pose.translate(this.getX(), this.getY(), 0);
         pose.scale((float) this.getWidth() / TransportAssets.ROW_TEX_W,
@@ -98,6 +99,7 @@ public class GuiTransportRowButton extends GuiButtonNop {
         TransportText.drawStyled(graphics, font, text,
                 meta == null ? "" : meta.getString(TransportKeys.NAME_SPANS),
                 textX, textY, (int) Math.round(9f * textScale), color, 0);
+        top.cnpcplus.client.gui.ButtonFeedback.end(this, graphics);
     }
 
     /** 简单 holder，避免本类直接 import ResourceLocation 常量细节。 */

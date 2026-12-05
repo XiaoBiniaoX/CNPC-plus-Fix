@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import top.cnpcplus.trader.TraderPager;
 import top.cnpcplus.trader.network.PacketTraderPage;
-import top.cnpcplus.trader.network.TraderPagePacketHandler;
+import top.cnpcplus.trader.client.TraderGridClient;
 
 @Mixin(value = GuiNPCTrader.class, remap = false)
 public class MixinGuiNPCTraderPages {
@@ -28,9 +28,7 @@ public class MixinGuiNPCTraderPages {
             ci.cancel();
             return;
         }
-        TraderPager.switchPage(this.role, target);
-        TraderPagePacketHandler.CHANNEL.sendToServer(new PacketTraderPage(target, false));
-        ((GuiNPCTrader) (Object) this).m_7856_();
+        if (!TraderGridClient.waiting(this)) TraderGridClient.send((GuiNPCTrader) (Object) this, PacketTraderPage.SWITCH, target);
         ci.cancel();
     }
 }

@@ -120,7 +120,7 @@ public class CnpcPlusConfigScreen extends Screen {
 
         contentHeight = rows.size() * ROW_H;
 
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> {
+        addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(CommonComponents.GUI_DONE, b -> {
             saveAll();
             minecraft.setScreen(parent);
         }).bounds(width / 2 - 100, this.height - 26, 200, 20).build());
@@ -166,7 +166,7 @@ public class CnpcPlusConfigScreen extends Screen {
 
     private void addBool(String label, net.minecraftforge.common.ForgeConfigSpec.BooleanValue value) {
         boolean[] state = { value.get() };
-        Button btn = Button.builder(Component.literal(state[0] ? "true" : "false"), b -> {
+        Button btn = top.cnpcplus.client.gui.PressButton.builder(Component.literal(state[0] ? "true" : "false"), b -> {
             state[0] = !state[0];
             value.set(state[0]);
             b.setMessage(Component.literal(state[0] ? "true" : "false"));
@@ -177,7 +177,7 @@ public class CnpcPlusConfigScreen extends Screen {
 
     private Button addServerBool(String label, boolean initial, Consumer<Boolean> setter) {
         boolean[] state = { initial };
-        Button btn = Button.builder(Component.literal(initial ? "true" : "false"), b -> {
+        Button btn = top.cnpcplus.client.gui.PressButton.builder(Component.literal(initial ? "true" : "false"), b -> {
             state[0] = !state[0];
             setter.accept(state[0]);
             b.setMessage(Component.literal(state[0] ? "true" : "false"));

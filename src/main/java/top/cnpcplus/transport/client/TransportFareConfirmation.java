@@ -32,9 +32,9 @@ public final class TransportFareConfirmation extends Screen {
 
     @Override protected void init() {
         int y = height / 2 + 50;
-        confirmButton = addRenderableWidget(Button.builder(CommonComponents.GUI_YES, button -> confirm.run())
+        confirmButton = addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(CommonComponents.GUI_YES, button -> confirm.run())
                 .bounds(width / 2 - 102, y, 98, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_NO, button -> onClose())
+        addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(CommonComponents.GUI_NO, button -> onClose())
                 .bounds(width / 2 + 4, y, 98, 20).build());
     }
 

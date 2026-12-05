@@ -21,6 +21,7 @@ import top.cnpcplus.wand.WandTools;
 public final class GuiDebugTools extends GuiBasic implements ICustomScrollListener {
     final long session;
     private final boolean quests;
+    private boolean dialogs;
     private final InteractionHand hand;
     private final List<CompoundTag> entries = new ArrayList<>(), players = new ArrayList<>();
     private String target;
@@ -38,6 +39,7 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
     }
 
     void receive(CompoundTag data) {
+        if (quests && data.getBoolean("Dialogs") != dialogs) return;
         if (!quests && !target.equals(data.getString("Target"))) return;
         detail = data.getCompound("Detail");
         result = data.getString("Result"); error = data.getString("Error");
@@ -52,8 +54,9 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
         if (width > 0) m_7856_();
     }
 
-    private static boolean activeCategory(CompoundTag category) {
-        for (Tag tag : category.getList("Quests", Tag.TAG_COMPOUND)) if (((CompoundTag)tag).getBoolean("Active")) return true;
+    private boolean activeCategory(CompoundTag category) {
+        for (Tag tag : category.getList(dialogs ? "Dialogs" : "Quests", Tag.TAG_COMPOUND))
+            if (((CompoundTag)tag).getBoolean(dialogs ? "Read" : "Active")) return true;
         return false;
     }
 
@@ -68,6 +71,8 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
         detailWidth = imageWidth - column * 2 - 32;
         addLabel(new GuiLabel(0, quests ? "item.cnpcplus.quest_wand" : "item.cnpcplus.faction_wand", guiLeft + 8, guiTop + 10));
         addButton(new GuiButtonNop(this, 100, guiLeft + imageWidth - 68, guiTop + 5, 60, 20, "cnpcplus.wand.refresh"));
+        if (quests) addButton(new GuiButtonNop(this, 101, guiLeft + 120, guiTop + 5, 120, 20,
+                new String[]{"cnpcplus.debug.questMode", "cnpcplus.debug.dialogMode"}, dialogs ? 1 : 0));
         addTextField(new GuiTextFieldNop(0, this, guiLeft + 8, guiTop + 29, column * 2 + 8, 18, search));
         getTextField(0).setHint(Component.translatable("cnpcplus.debug.search"));
         getTextField(0).setResponder(value -> {
@@ -75,12 +80,13 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
             if (quests) refreshQuests(); else refreshFactions();
             if (selected >= 0 && !right.getList().contains(label(selectedEntry()))) {
                 selected = -1; objective = -1; detail = new CompoundTag(); right.clearSelection();
-                if (quests) objectives.setUnsortedList(List.of());
+                if (quests && !dialogs) objectives.setUnsortedList(List.of());
+                if (dialogs) ((GuiTextArea)get(3)).setText("");
             }
             updateButtons();
         });
-        addLabel(new GuiLabel(1, quests ? "cnpcplus.debug.categories" : "cnpcplus.debug.onlinePlayers", guiLeft + 8, guiTop + 53));
-        addLabel(new GuiLabel(2, quests ? "cnpcplus.debug.quests" : "cnpcplus.debug.factions", guiLeft + column + 16, guiTop + 53));
+        addLabel(new GuiLabel(1, quests ? dialogs ? "cnpcplus.debug.dialogCategories" : "cnpcplus.debug.categories" : "cnpcplus.debug.onlinePlayers", guiLeft + 8, guiTop + 53));
+        addLabel(new GuiLabel(2, quests ? dialogs ? "cnpcplus.debug.dialogs" : "cnpcplus.debug.quests" : "cnpcplus.debug.factions", guiLeft + column + 16, guiTop + 53));
         left = new CatalogScroll(0);
         left.setSize(column, imageHeight - 95); left.guiLeft = guiLeft + 8; left.guiTop = guiTop + 66;
         right = new CatalogScroll(1);
@@ -95,6 +101,11 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
             left.setUnsortedList(labels);
             for (var entry : entries) if (entry.getInt("Id") == category) left.setSelected(label(entry));
             refreshQuests();
+            if (dialogs) {
+                GuiTextArea text = new GuiTextArea(3, detailX, guiTop + 72, detailWidth, imageHeight - 104, detail.getString("Text"));
+                text.enabled = false; add(text);
+                return;
+            }
             objectives = new GuiCustomScrollNop(this, 2); objectives.disabledSearch();
             objectives.setSize(detailWidth, Math.max(14, imageHeight - 198));
             objectives.guiLeft = detailX; objectives.guiTop = guiTop + 72; addScroll(objectives);
@@ -111,7 +122,9 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
             String[] keys = {"acceptQuest", "abandon", "clearHistory", "restart", "markFinished"};
             for (int i = 0; i < keys.length; i++) addButton(new GuiButtonNop(this, i + 1,
                     detailX + i % 2 * (detailWidth / 2 + 2), guiTop + imageHeight - 96 + i / 2 * 22,
-                    detailWidth / 2 - 2, 20, "cnpcplus.debug." + keys[i]));
+                     detailWidth / 2 - 2, 20, "cnpcplus.debug." + keys[i]));
+            addButton(new GuiButtonNop(this, DebugToolPacket.REWARD, detailX + detailWidth / 2 + 2,
+                    guiTop + imageHeight - 52, detailWidth / 2 - 2, 20, "cnpcplus.debug.reward"));
         } else {
             left.setUnsortedList(players.stream().map(entry -> entry.getString("Title")).toList());
             for (var entry : players) if (entry.getString("Id").equals(target)) left.setSelected(entry.getString("Title"));
@@ -139,7 +152,7 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
     private List<CompoundTag> tasks() {
         for (var entry : entries) if (entry.getInt("Id") == category) {
             List<CompoundTag> tasks = new ArrayList<>();
-            for (Tag tag : entry.getList("Quests", Tag.TAG_COMPOUND)) tasks.add((CompoundTag)tag);
+            for (Tag tag : entry.getList(dialogs ? "Dialogs" : "Quests", Tag.TAG_COMPOUND)) tasks.add((CompoundTag)tag);
             tasks.sort(Comparator.comparing(task -> task.getString("Title"), String.CASE_INSENSITIVE_ORDER));
             return tasks;
         }
@@ -151,7 +164,7 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
         List<CompoundTag> tasks = tasks().stream().filter(entry -> WandTools.matches(search, label(entry))).toList();
         right.setUnsortedList(tasks.stream().map(GuiDebugTools::label).toList());
         for (var task : tasks) {
-            if (task.getBoolean("Active")) right.active.add(label(task));
+            if (task.getBoolean(dialogs ? "Read" : "Active")) right.active.add(label(task));
             if (task.getInt("Id") == selected) right.setSelected(label(task));
         }
     }
@@ -177,6 +190,7 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
             for (int id = 1; id <= DebugToolPacket.PROGRESS; id++) getButton(id).setEnabled(selected >= 0);
             getButton(DebugToolPacket.ACCEPT).setEnabled(selected >= 0 && !active);
             getButton(DebugToolPacket.ABANDON).setEnabled(active);
+            getButton(DebugToolPacket.REWARD).setEnabled(active);
             getButton(DebugToolPacket.PROGRESS).setEnabled(active && detail.getInt("Id") == selected && detail.getBoolean("Editable")
                     && objective >= 0 && number(1) != null && number(1) >= 0
                     && number(1) <= detail.getList("Objectives", Tag.TAG_COMPOUND).getCompound(objective).getInt("Max"));
@@ -202,10 +216,16 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
     }
 
     private void send(int action, int value) {
-        DebugToolPacket.send(quests, action, selected, value, objective, target, session, hand);
+        DebugToolPacket.send(quests, dialogs ? DebugToolPacket.DIALOGS : action, selected, value, objective, target, session, hand);
     }
 
     @Override public void buttonEvent(GuiButtonNop button) {
+        if (quests && button.id == 101) {
+            dialogs = button.getValue() == 1;
+            selected = category = objective = -1;
+            detail = new CompoundTag(); entries.clear(); search = result = error = "";
+            m_7856_(); send(DebugToolPacket.REFRESH, 0); return;
+        }
         if (button.id == 100) { send(DebugToolPacket.REFRESH, 0); return; }
         if (selected < 0) return;
         if (quests) send(button.id, button.id == DebugToolPacket.PROGRESS ? number(1) : 0);
@@ -225,7 +245,8 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
         } else if (quests && scroll.id == 0) {
             for (var entry : entries) if (label(entry).equals(scroll.getSelected())) category = entry.getInt("Id");
             selected = -1; objective = -1; detail = new CompoundTag(); right.clearSelection(); refreshQuests();
-            objectives.setUnsortedList(List.of());
+            if (!dialogs) objectives.setUnsortedList(List.of());
+            else ((GuiTextArea)get(3)).setText("");
         } else if (!quests && scroll.id == 0) {
             for (var entry : players) if (entry.getString("Title").equals(scroll.getSelected())) target = entry.getString("Id");
             selected = -1; right.clearSelection();
@@ -234,14 +255,19 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
         } else {
             for (var entry : quests ? tasks() : entries) if (label(entry).equals(scroll.getSelected())) selected = entry.getInt("Id");
             objective = -1;
-            if (quests) { detail = new CompoundTag(); objectives.setUnsortedList(List.of()); send(DebugToolPacket.REFRESH, 0); }
+            if (quests) {
+                detail = new CompoundTag();
+                if (!dialogs) objectives.setUnsortedList(List.of());
+                else ((GuiTextArea)get(3)).setText("");
+                send(DebugToolPacket.REFRESH, 0);
+            }
             else refreshPoints();
         }
         updateButtons();
     }
 
     @Override public void scrollDoubleClicked(String selected, GuiCustomScrollNop scroll) {
-        if (quests && scroll.id == 1 && getButton(1).active) buttonEvent(getButton(1));
+        if (quests && !dialogs && scroll.id == 1 && getButton(1).active) buttonEvent(getButton(1));
     }
 
     @Override public void m_88315_(GuiGraphics g, int mx, int my, float partial) {
@@ -253,7 +279,10 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
         if (right.getList().isEmpty()) g.drawString(font, font.plainSubstrByWidth(I18n.get("cnpcplus.debug.empty"), right.getWidth() - 10), right.guiLeft + 5, right.guiTop + 5, 0xFFFFFFFF, false);
         CompoundTag entry = selectedEntry();
         g.drawString(font, font.plainSubstrByWidth(selected < 0 ? I18n.get("cnpcplus.debug.selectEntry") : label(entry), detailWidth), detailX, guiTop + 32, 0xFF202020, false);
-        if (quests) {
+        if (quests && dialogs) {
+            if (selected >= 0) g.drawString(font, I18n.get(entry.getBoolean("Read") ? "cnpcplus.debug.dialogRead" : "cnpcplus.debug.dialogUnread"),
+                    detailX, guiTop + 49, 0xFF202020, false);
+        } else if (quests) {
             String state = entry.getBoolean("Active") ? entry.getBoolean("Completed") ? "completed" : "active" : entry.getBoolean("Finished") ? "finished" : "inactive";
             g.drawString(font, I18n.get("cnpcplus.debug." + state), detailX, guiTop + 47, 0xFF202020, false);
             String info = detail.contains("Type") ? I18n.get("cnpcplus.debug.questType", detail.getInt("Type")) + " / " + detail.getString("Completer") : "";
@@ -277,7 +306,7 @@ public final class GuiDebugTools extends GuiBasic implements ICustomScrollListen
             if (mx >= detailX && mx < detailX + detailWidth && my >= guiTop + 45 && my <= guiTop + 80)
                 g.renderTooltip(font, Component.translatable("cnpcplus.debug.ranges", neutral, friendly, entry.getInt("Default")), mx, my);
         }
-        String feedback = result.isEmpty() ? I18n.get(quests ? "cnpcplus.debug.activeHint" : "cnpcplus.debug.defaultHint") : I18n.get(result) + (error.isEmpty() ? "" : ": " + error);
+        String feedback = result.isEmpty() ? I18n.get(quests ? dialogs ? "cnpcplus.debug.dialogHint" : "cnpcplus.debug.activeHint" : "cnpcplus.debug.defaultHint") : I18n.get(result) + (error.isEmpty() ? "" : ": " + error);
         g.drawString(font, font.plainSubstrByWidth(feedback, imageWidth - 16), guiLeft + 8, guiTop + imageHeight - 14, 0xFF202020, false);
         if (my >= guiTop + imageHeight - 16 && mx >= guiLeft && mx < guiLeft + imageWidth) g.renderTooltip(font, Component.literal(feedback), mx, my);
     }

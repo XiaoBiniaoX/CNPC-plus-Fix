@@ -9,7 +9,7 @@ import top.cnpcplus.CnpcPlus;
 import java.util.Optional;
 
 public class TraderPagePacketHandler {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
     @SuppressWarnings({"deprecation", "removal"})
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(CnpcPlus.MOD_ID, "trader_page"))
@@ -23,5 +23,8 @@ public class TraderPagePacketHandler {
         CHANNEL.registerMessage(0, PacketTraderPage.class,
                 PacketTraderPage::encode, PacketTraderPage::decode, PacketTraderPage::handle,
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(1, PacketTraderState.class,
+                PacketTraderState::encode, PacketTraderState::decode, PacketTraderState::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 }

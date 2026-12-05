@@ -27,6 +27,10 @@ public final class CnpcPlusClientInit {
                 top.cnpcplus.sync.client.PendingNpcUpdateStore.tick();
             }
         });
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.RenderTickEvent event) -> {
+            // Process before drawing: button actions may rebuild the current screen.
+            if (event.phase == TickEvent.Phase.START) top.cnpcplus.client.gui.ButtonFeedback.tick();
+        });
         MinecraftForge.EVENT_BUS.addListener(top.cnpcplus.wand.client.WandHitboxOverlay::render);
         MinecraftForge.EVENT_BUS.addListener(top.cnpcplus.wand.client.WandPathOverlay::render);
         MinecraftForge.EVENT_BUS.register(top.cnpcplus.shader.client.ClientShaders.class);

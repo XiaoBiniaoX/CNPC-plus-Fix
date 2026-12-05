@@ -231,6 +231,8 @@ public final class MerchantExternalStore {
             CompoundTag page = new CompoundTag();
             page.put("Currency", source.contains("Tc") ? source.getCompound("Tc").copy() : source.getCompound("Currency").copy());
             page.put("Sold", source.contains("Ts") ? source.getCompound("Ts").copy() : source.getCompound("Sold").copy());
+            if (source.contains("Rows")) page.putInt("Rows", source.getInt("Rows"));
+            if (source.contains("Columns")) page.putInt("Columns", source.getInt("Columns"));
             pages.add(page);
         }
         if (pages.isEmpty()) pages.add(current);
@@ -254,6 +256,8 @@ public final class MerchantExternalStore {
             CompoundTag page = new CompoundTag();
             page.put("Tc", source.getCompound("Currency").copy());
             page.put("Ts", source.getCompound("Sold").copy());
+            if (source.contains("Rows")) page.putInt("Rows", source.getInt("Rows"));
+            if (source.contains("Columns")) page.putInt("Columns", source.getInt("Columns"));
             pages.add(page);
         }
         tag.put("TraderPages", pages);

@@ -25,10 +25,11 @@ import top.cnpcplus.questtrigger.ModRegistry;
 /** Only IDs/points cross C2S; catalogs and all changes are resolved on the server thread. */
 public record DebugToolPacket(boolean quests, int action, int id, int points, int objective, String target,
                               long session, InteractionHand hand) {
-    public static final int REFRESH = 0, ACCEPT = 1, ABANDON = 2, CLEAR = 3, RESTART = 4, FINISH = 5, PROGRESS = 6;
+    public static final int REFRESH = 0, ACCEPT = 1, ABANDON = 2, CLEAR = 3, RESTART = 4, FINISH = 5, PROGRESS = 6,
+            REWARD = 7, DIALOGS = 8;
     public static final int SET_POINTS = 1, SET_DEFAULT = 2, ADD_POINTS = 3, RESET_POINTS = 4, HOSTILE = 5, NEUTRAL = 6, FRIENDLY = 7;
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation("cnpcplus", "debug_tools"), () -> "2", "2"::equals, "2"::equals);
+            new ResourceLocation("cnpcplus", "debug_tools"), () -> "3", "3"::equals, "3"::equals);
 
     public static void init() {
         CHANNEL.registerMessage(0, DebugToolPacket.class, DebugToolPacket::encode, DebugToolPacket::decode,
@@ -67,7 +68,32 @@ public record DebugToolPacket(boolean quests, int action, int id, int points, in
         var context = ctx.get();
         context.enqueueWork(() -> {
             ServerPlayer sender = context.getSender();
-            if (sender == null || action < 0 || action > (quests ? PROGRESS : FRIENDLY) || !allowed(sender, hand, quests)) return;
+            if (sender == null || action < 0 || action > (quests ? DIALOGS : FRIENDLY) || !allowed(sender, hand, quests)) return;
+            if (quests && action == DIALOGS) {
+                if (!CustomNpcsPermissions.hasPermission(sender, CustomNpcsPermissions.GLOBAL_DIALOG)) return;
+                CompoundTag snapshot = new CompoundTag();
+                snapshot.putBoolean("Dialogs", true);
+                ListTag categories = new ListTag();
+                var read = PlayerData.get(sender).dialogData.dialogsRead;
+                for (var category : noppes.npcs.controllers.DialogController.instance.categories.values()) {
+                    CompoundTag cat = new CompoundTag();
+                    cat.putInt("Id", category.id); cat.putString("Title", category.title);
+                    ListTag dialogs = new ListTag();
+                    for (var dialog : category.dialogs.values()) {
+                        CompoundTag item = new CompoundTag();
+                        item.putInt("Id", dialog.id); item.putString("Title", dialog.title);
+                        item.putBoolean("Read", read.contains(dialog.id)); dialogs.add(item);
+                        if (dialog.id == id) {
+                            CompoundTag detail = item.copy(); detail.putString("Text", dialog.text);
+                            snapshot.put("Detail", detail);
+                        }
+                    }
+                    cat.put("Dialogs", dialogs); categories.add(cat);
+                }
+                snapshot.put("Entries", categories);
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> sender), new Snapshot(true, session, hand, false, snapshot));
+                return;
+            }
             ServerPlayer selected = sender;
             if (!quests) {
                 try { selected = sender.server.getPlayerList().getPlayer(UUID.fromString(target)); }
@@ -130,6 +156,13 @@ public record DebugToolPacket(boolean quests, int action, int id, int points, in
                 PlayerQuestController.addActiveQuest(quest, player);
             }
             case FINISH -> PlayerQuestController.setQuestFinished(quest, player);
+            case REWARD -> {
+                if (!data.activeQuests.containsKey(id)) return "cnpcplus.debug.notActive";
+                var packet = new noppes.npcs.packets.server.SPacketQuestCompletionCheck(id);
+                packet.player = player;
+                ((top.cnpcplus.mixin.QuestCompletionAccess)packet).cnpcplus$complete();
+                return data.activeQuests.containsKey(id) ? "cnpcplus.debug.notCompleted" : "cnpcplus.debug.rewardReceived";
+            }
             case PROGRESS -> {
                 if (!data.activeQuests.containsKey(id)) return "cnpcplus.debug.notActive";
                 if (quest.questInterface instanceof noppes.npcs.quests.QuestItem

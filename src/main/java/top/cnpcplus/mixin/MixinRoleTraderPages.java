@@ -5,12 +5,21 @@ import noppes.npcs.roles.RoleTrader;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Constant;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import top.cnpcplus.trader.TraderPager;
+import top.cnpcplus.trader.TraderGrid;
 
 @Mixin(value = RoleTrader.class, remap = false)
 public class MixinRoleTraderPages {
+
+    @ModifyConstant(method = "<init>", constant = @Constant(intValue = 36))
+    private int cnpcplus$currencyCapacity(int original) { return TraderGrid.CURRENCY_SIZE; }
+
+    @ModifyConstant(method = "<init>", constant = @Constant(intValue = 18))
+    private int cnpcplus$soldCapacity(int original) { return TraderGrid.SOLD_SIZE; }
 
     @Inject(method = "writeNBT", at = @At("HEAD"))
     private void cnpcplus$flushPages(CompoundTag nbttagcompound, CallbackInfoReturnable<CompoundTag> cir) {
