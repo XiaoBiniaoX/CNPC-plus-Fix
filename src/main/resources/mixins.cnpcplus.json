@@ -16,6 +16,7 @@
     "persist.MixinNbtJsonNumbers",
     "lifecycle.MixinNpcCollisionMode",
     "persist.MixinSoulstonePortableData",
+    "persist.MixinSoulstoneSpawnData",
     "clone.MixinCloneMountCapture",
     "clone.MixinCloneMountSpawn",
     "marks.MixinMarkRotation",

@@ -24,7 +24,7 @@ import org.apache.logging.log4j.Logger;
 public class CnpcPlus {
     public static final String MODID = "cnpcplus";
     public static final String NAME = "CNPCPlus";
-    public static final String VERSION = "4.2.1hotfix";
+    public static final String VERSION = "4.2.1hotfix3";
     public static final Logger LOGGER = LogManager.getLogger(MODID);
 
     @Mod.EventHandler
