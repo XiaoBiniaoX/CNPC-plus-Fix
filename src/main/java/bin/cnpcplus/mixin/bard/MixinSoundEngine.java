@@ -8,6 +8,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import noppes.npcs.client.controllers.MusicController;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,6 +30,9 @@ public abstract class MixinSoundEngine {
 
     @Shadow
     private float calculateVolume(SoundInstance inst) { return 0.0F; }
+
+    @Shadow
+    private float calculateVolume(float volume, SoundSource source) { return 0.0F; }
 
     @Shadow
     private float calculatePitch(SoundInstance inst) { return 1.0F; }
@@ -129,8 +133,9 @@ public abstract class MixinSoundEngine {
         boolean bard = inst != null && MusicController.Instance != null
                 && inst == MusicController.Instance.playing;
         if (bard) {
-            return (float) (volume * CnpcPlusConfig.BARD_VOLUME.get().doubleValue());
+            return Mth.clamp((float) (volume * CnpcPlusConfig.BARD_VOLUME.get().doubleValue()), 0.0F, 1.0F);
         }
-        return volume * Minecraft.getInstance().options.getSoundSourceVolume(source);
+        // Preserve vanilla clamping and MASTER category handling for every other sound.
+        return this.calculateVolume(volume, source);
     }
 }

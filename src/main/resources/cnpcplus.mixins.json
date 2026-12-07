@@ -118,6 +118,7 @@
     "entity.MixinEntityNPCInterfaceSeenBy",
     "entity.data.MixinDataDisplayTrackNpc",
     "entity.data.MixinDataDisplayDirtyFlags",
+    "packets.MixinPacketNpcVisibleTruePosition",
     "controllers.data.MixinPlayerFactionDataDirty",
     "packets.MixinPacketServerBasicTool",
     "util.MixinCustomNpcsDirCache",

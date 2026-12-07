@@ -422,10 +422,17 @@ public class MixinGuiNpcManageRecipesSaveButton {
     }
 
     private void cnpcplusRefresh(GuiNpcManageRecipes self) {
-        if (container != null && container.recipe != null) self.addButton(new GuiButtonNop(self, 10,
-                self.guiLeft + 306, self.guiTop + 150, 84, 20,
-                new String[]{"cnpcplus.shapeless.off", "cnpcplus.shapeless.on"},
-                ((bin.cnpcplus.recipe.RecipeCarpentryOffsetAccessor)container.recipe).cnpcplus$isShapeless() ? 1 : 0));
+        if (container != null && container.recipe != null) {
+            int value = ((bin.cnpcplus.recipe.RecipeCarpentryOffsetAccessor)container.recipe).cnpcplus$isShapeless() ? 1 : 0;
+            GuiButtonNop shapeless = self.getButton(10);
+            if (shapeless == null) {
+                self.addButton(new GuiButtonNop(self, 10, self.guiLeft + 306, self.guiTop + 150, 84, 20,
+                        new String[]{"cnpcplus.shapeless.off", "cnpcplus.shapeless.on"}, value));
+            } else {
+                // addButton appends render/input widgets even when the ID already exists.
+                shapeless.setDisplay(value);
+            }
+        }
         try {
             boolean hasSel = cnpcplus$pendingRecipe == 0 && this.selected != null && !this.selected.isEmpty();
             int syncId = cnpcplusCurrentSyncId();
