@@ -122,6 +122,7 @@
     "MixinRoleFollowerMessages",
     "MixinScriptControllerExternal",
     "MixinItemScriptedWrapperParticles",
+    "MixinItemSoulstoneFilledStoredData",
     "MixinSPacketFollowerHire",
     "MixinTransportCategoryPanelNbt",
     "MixinTransportControllerLocationIndex",
