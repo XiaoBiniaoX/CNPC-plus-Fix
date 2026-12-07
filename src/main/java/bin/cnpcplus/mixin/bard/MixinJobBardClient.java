@@ -4,14 +4,17 @@ import bin.cnpcplus.bard.BardRangeGuard;
 import bin.cnpcplus.bard.SongListStore;
 import bin.cnpcplus.config.CnpcPlusConfig;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import noppes.npcs.CustomNpcs;
 import noppes.npcs.client.controllers.MusicController;
+import noppes.npcs.client.gui.select.GuiSoundSelection;
 import noppes.npcs.entity.EntityNPCInterface;
 import noppes.npcs.mixin.MusicManagerMixin;
 import noppes.npcs.roles.JobBard;
+import noppes.npcs.shared.client.gui.components.GuiBasic;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -48,6 +51,12 @@ public class MixinJobBardClient {
     private void cnpcplus$bardAiStep(CallbackInfo ci) {
         JobBard self = (JobBard) (Object) this;
         if (!self.npc.isClientSide()) return;
+        Screen screen = Minecraft.getInstance().screen;
+        while (screen instanceof GuiBasic basic && basic.hasSubGui()) screen = basic.getSubGui();
+        if (screen instanceof GuiSoundSelection) {
+            ci.cancel();
+            return;
+        }
         if (self.npc.isDeadOrDying() || self.npc.isKilled() || self.npc.isRemoved()) {
             ci.cancel();
             return;

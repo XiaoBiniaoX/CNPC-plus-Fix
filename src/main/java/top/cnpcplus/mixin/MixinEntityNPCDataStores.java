@@ -33,6 +33,7 @@ public abstract class MixinEntityNPCDataStores {
         NpcDataExternalStore.INVENTORY.prepareLoad(npc, tag);
         NpcDataExternalStore.ADVANCED.prepareLoad(npc, tag);
         NpcDataExternalStore.RESISTANCES.prepareLoad(npc, tag);
+        NpcDataExternalStore.TRADER.prepareLoad(npc, tag);
     }
 
     @Inject(method = "addAdditionalSaveData(Lnet/minecraft/nbt/CompoundTag;)V", at = @At("RETURN"), require = 1, remap = false)
@@ -42,5 +43,6 @@ public abstract class MixinEntityNPCDataStores {
         NpcDataExternalStore.INVENTORY.saveNpc(npc, tag);
         NpcDataExternalStore.ADVANCED.saveNpc(npc, tag);
         NpcDataExternalStore.RESISTANCES.saveNpc(npc, tag);
+        NpcDataExternalStore.TRADER.saveNpc(npc, tag);
     }
 }

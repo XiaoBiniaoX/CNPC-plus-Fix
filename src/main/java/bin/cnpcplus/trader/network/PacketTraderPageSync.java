@@ -2,6 +2,11 @@ package bin.cnpcplus.trader.network;
 
 import bin.cnpcplus.CnpcPlus;
 import bin.cnpcplus.trader.TraderPager;
+import bin.cnpcplus.trader.TraderGrid;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -9,12 +14,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record PacketTraderPageSync(int page) implements CustomPacketPayload {
+public record PacketTraderPageSync(int containerId, CompoundTag data) implements CustomPacketPayload {
     public static final Type<PacketTraderPageSync> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(CnpcPlus.MODID, "trader_page_sync"));
+            new Type<>(ResourceLocation.fromNamespaceAndPath(CnpcPlus.MODID, "trader_page_sync_v2"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PacketTraderPageSync> STREAM_CODEC =
-            StreamCodec.composite(ByteBufCodecs.VAR_INT, PacketTraderPageSync::page, PacketTraderPageSync::new);
+            StreamCodec.composite(ByteBufCodecs.VAR_INT, PacketTraderPageSync::containerId,
+                    ByteBufCodecs.COMPOUND_TAG, PacketTraderPageSync::data, PacketTraderPageSync::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -22,11 +28,12 @@ public record PacketTraderPageSync(int page) implements CustomPacketPayload {
     }
 
     public static void handle(PacketTraderPageSync msg, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> {
-            // 页号来自网络，先做边界校验；实际客户端处理放在 TraderPageSyncClient，
-            // 本类不得直接引用客户端类型（服务端会构造本类来下发）。
-            if (msg.page() < 0 || msg.page() >= TraderPager.MAX_PAGES) return;
-            bin.cnpcplus.trader.client.TraderPageSyncClient.apply(ctx.player(), msg.page());
-        });
+        ctx.enqueueWork(() -> bin.cnpcplus.trader.client.TraderPageSyncClient.apply(ctx.player(), msg));
+    }
+
+    public static void send(ServerPlayer player, AbstractContainerMenu menu) {
+        var role = TraderGrid.role(menu);
+        if (role != null) PacketDistributor.sendToPlayer(player,
+                new PacketTraderPageSync(menu.containerId, role.writeNBT(new CompoundTag())));
     }
 }

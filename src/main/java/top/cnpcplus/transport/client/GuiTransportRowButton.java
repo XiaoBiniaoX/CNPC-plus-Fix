@@ -28,6 +28,7 @@ public class GuiTransportRowButton extends GuiButtonNop {
     @Override
     public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (!this.shown || !this.visible) return;
+        top.cnpcplus.client.gui.ButtonFeedback.begin(this, graphics);
         ITransportPanelUI panel = (ITransportPanelUI) this.gui;
         boolean selected = this.entryName != null && this.entryName.equals(panel.cnpcplus$getSelected());
         if (!this.active) {
@@ -37,6 +38,7 @@ public class GuiTransportRowButton extends GuiButtonNop {
             graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF303030);
             graphics.drawString(font, font.plainSubstrByWidth(panel.cnpcplus$getDisplay(entryName), w - 12),
                     x + 6, y + (h - font.lineHeight) / 2, 0xFFAAAAAA, false);
+            top.cnpcplus.client.gui.ButtonFeedback.end(this, graphics);
             return;
         }
         boolean hovered = mouseX >= this.getX() && mouseX < this.getX() + this.getWidth()
@@ -100,6 +102,7 @@ public class GuiTransportRowButton extends GuiButtonNop {
         TransportText.drawStyled(graphics, font, text,
                 meta == null ? "" : meta.getString(TransportKeys.NAME_SPANS),
                 textX, textY, (int) Math.round(9f * textScale), color, 0);
+        top.cnpcplus.client.gui.ButtonFeedback.end(this, graphics);
     }
 
     /** 简单 holder，避免本类直接 import ResourceLocation 常量细节。 */

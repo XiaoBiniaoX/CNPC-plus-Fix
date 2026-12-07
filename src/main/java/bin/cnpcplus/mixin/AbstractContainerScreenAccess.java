@@ -15,6 +15,8 @@ public interface AbstractContainerScreenAccess {
     void cnpcplus$setImageHeight(int height);
     @Accessor("imageWidth")
     int cnpcplus$getImageWidth();
+    @Accessor("imageWidth")
+    void cnpcplus$setImageWidth(int width);
     @Accessor("imageHeight")
     int cnpcplus$getImageHeight();
     @Accessor("menu")

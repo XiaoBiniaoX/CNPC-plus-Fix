@@ -1,6 +1,11 @@
 package bin.cnpcplus.trader.client;
 
 import bin.cnpcplus.trader.TraderPager;
+import bin.cnpcplus.trader.TraderGrid;
+import bin.cnpcplus.trader.network.PacketTraderPage;
+import bin.cnpcplus.trader.network.PacketTraderPageSync;
+import noppes.npcs.client.gui.roles.GuiNpcTraderSetup;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import noppes.npcs.containers.ContainerNPCTrader;
@@ -18,15 +23,30 @@ import noppes.npcs.shared.client.gui.components.GuiBasicContainer;
  * 所以客户端引用全部收进本类，只在客户端实际处理包时才被加载。
  */
 public final class TraderPageSyncClient {
+    private static Object waitingScreen;
 
     private TraderPageSyncClient() {
     }
 
-    public static void apply(Player player, int page) {
-        if (player == null) return;
+    public static boolean waiting(Object screen) { return waitingScreen == screen; }
+
+    public static void send(GuiBasicContainer<?> screen, int action, int target) {
+        var menu = screen.getMenu();
+        var role = TraderGrid.role(menu);
+        String title = screen instanceof GuiNpcTraderSetup && screen.getTextField(11) != null
+                ? screen.getTextField(11).getValue() : "";
+        int flags = (role.ignoreDamage ? 1 : 0) | (role.ignoreNBT ? 2 : 0);
+        if (action != PacketTraderPage.SAVE) waitingScreen = screen;
+        PacketDistributor.sendToServer(new PacketTraderPage(menu.containerId, TraderPager.getPage(role), action, target, title, flags));
+    }
+
+    public static void apply(Player player, PacketTraderPageSync msg) {
+        if (player == null || player.containerMenu.containerId != msg.containerId()) return;
         RoleTrader role = roleOf(player.containerMenu);
         if (role == null) return;
-        TraderPager.setPageOnly(role, page);
+        role.readNBT(msg.data());
+        TraderGrid.layout(player.containerMenu, player.getInventory());
+        waitingScreen = null;
         if (Minecraft.getInstance().screen instanceof GuiBasicContainer gui
                 && gui.getMenu() == player.containerMenu) {
             gui.init();

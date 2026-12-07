@@ -83,6 +83,10 @@ public final class CraftingViewNetwork {
                 top.cnpcplus.wand.network.WandNpcPacket.Snapshot.STREAM_CODEC, top.cnpcplus.wand.network.WandNpcPacket.Snapshot::handle);
         registrar.playToClient(top.cnpcplus.wand.network.WandNpcPacket.FreezeState.TYPE,
                 top.cnpcplus.wand.network.WandNpcPacket.FreezeState.STREAM_CODEC, top.cnpcplus.wand.network.WandNpcPacket.FreezeState::handle);
+        registrar.playToServer(top.cnpcplus.debug.DebugToolPacket.TYPE,
+                top.cnpcplus.debug.DebugToolPacket.STREAM_CODEC, top.cnpcplus.debug.DebugToolPacket::handle);
+        registrar.playToClient(top.cnpcplus.debug.DebugToolPacket.Snapshot.TYPE,
+                top.cnpcplus.debug.DebugToolPacket.Snapshot.STREAM_CODEC, top.cnpcplus.debug.DebugToolPacket.Snapshot::handle);
         registrar.playToServer(top.cnpcplus.clone.ClonePreviewPacket.TYPE,
                 top.cnpcplus.clone.ClonePreviewPacket.STREAM_CODEC, top.cnpcplus.clone.ClonePreviewPacket::handle);
         registrar.playToClient(top.cnpcplus.clone.ClonePreviewPacket.Snapshot.TYPE,

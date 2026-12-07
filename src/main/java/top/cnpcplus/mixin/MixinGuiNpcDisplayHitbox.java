@@ -53,13 +53,13 @@ public abstract class MixinGuiNpcDisplayHitbox {
         }
         int y = button.getY() + 23;
         self.addLabel(new GuiLabel(CNPCPLUS_SHADOW_FIRST, "cnpcplus.hitbox.shadow", self.guiLeft + 180, y + 5));
-        for (int i = 0; i <= 4; i++) {
-            GuiButtonNop shadow = new GuiButtonNop(self, CNPCPLUS_SHADOW_FIRST + i,
-                    self.guiLeft + 230 + i * 36, y, 34, 20, i * 25 + "%");
-            shadow.setTooltip(Tooltip.create(Component.translatable("cnpcplus.hitbox.shadow.tooltip")));
-            shadow.setEnabled(Math.abs(settings.shadowScale() - i * 0.25f) > 0.001f);
-            self.addButton(shadow);
-        }
+        GuiButtonNop shadow = new GuiButtonNop(self, CNPCPLUS_SHADOW_FIRST,
+                self.guiLeft + 230, y, 170, 20, new String[]{"0%", "25%", "50%", "75%", "100%"},
+                net.minecraft.util.Mth.clamp(Math.round(settings.shadowScale() * 4), 0, 4));
+        self.addButton(shadow);
+        top.cnpcplus.client.gui.GuiSelectionButton.add(self, shadow, 170);
+        for (int i = 0; i <= 4; i++) self.getButton(4000 + CNPCPLUS_SHADOW_FIRST * 4 + i)
+                .setTooltip(Tooltip.create(Component.translatable("cnpcplus.hitbox.shadow.tooltip")));
         cnpcplus$showHitboxFields();
     }
 
@@ -99,11 +99,10 @@ public abstract class MixinGuiNpcDisplayHitbox {
     @Inject(method = "buttonEvent", at = @At("TAIL"), require = 1)
     private void cnpcplus$toggleHitboxFields(GuiButtonNop button, CallbackInfo ci) {
         if (button.id == 13) cnpcplus$showHitboxFields();
-        int index = button.id - CNPCPLUS_SHADOW_FIRST;
-        if (index < 0 || index > 4) return;
+        if (button.id != CNPCPLUS_SHADOW_FIRST) return;
+        int index = button.getValue();
         GuiNpcDisplay self = (GuiNpcDisplay) (Object) this;
         NpcHitboxStore.Settings old = NpcHitboxStore.get(self.npc.display);
         NpcHitboxStore.put(self.npc.display, new NpcHitboxStore.Settings(old.length(), old.width(), old.height(), index * 0.25f));
-        for (int i = 0; i <= 4; i++) self.getButton(CNPCPLUS_SHADOW_FIRST + i).setEnabled(i != index);
     }
 }

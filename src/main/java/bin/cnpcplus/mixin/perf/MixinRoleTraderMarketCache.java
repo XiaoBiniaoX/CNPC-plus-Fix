@@ -94,7 +94,7 @@ public abstract class MixinRoleTraderMarketCache {
         CompoundTag tag = MarketCache.load(name);
         if (tag != null) {
             // 关键：走 role.readNBT，让商人多页等附属的 RETURN 注入拿到完整 NBT。
-            role.readNBT(tag);
+            bin.cnpcplus.trader.TraderPager.loadMarket(role, tag);
         }
         // tag == null 时什么都不做，与原版「文件不存在 / 解析失败」的行为一致：
         // 保留 role 当前的库存内容，不清空。

@@ -28,9 +28,8 @@ public class MixinGuiNPCTraderPages {
             ci.cancel();
             return;
         }
-        TraderPager.switchPage(this.role, target);
-        PacketDistributor.sendToServer(new PacketTraderPage(target, false));
-        ((GuiNPCTrader) (Object) this).init();
+        if (!bin.cnpcplus.trader.client.TraderPageSyncClient.waiting(this))
+            bin.cnpcplus.trader.client.TraderPageSyncClient.send((GuiNPCTrader) (Object) this, PacketTraderPage.SWITCH, target);
         ci.cancel();
     }
 }

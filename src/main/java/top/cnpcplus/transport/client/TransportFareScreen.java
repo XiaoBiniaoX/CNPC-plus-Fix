@@ -30,16 +30,16 @@ final class TransportFareScreen extends Screen {
     }
 
     @Override protected void init() {
-        addRenderableWidget(Button.builder(toggleLabel(), button -> {
+        addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(toggleLabel(), button -> {
             this.enabled = !this.enabled;
             button.setMessage(toggleLabel());
         }).bounds(width / 2 + 38, top() + 45, 85, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> {
+        addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(CommonComponents.GUI_DONE, button -> {
             if (enabled && costs.stream().allMatch(ItemStack::isEmpty)) return;
             save.accept(TransportFare.save(enabled, costs, minecraft.level.registryAccess()));
             onClose();
         }).bounds(width / 2 - 81, top() + 181, 78, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
+        addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(CommonComponents.GUI_CANCEL, button -> onClose())
                 .bounds(width / 2 + 3, top() + 181, 78, 20).build());
     }
 

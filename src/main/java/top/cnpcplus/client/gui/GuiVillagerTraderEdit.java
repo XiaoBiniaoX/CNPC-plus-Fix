@@ -121,20 +121,20 @@ public class GuiVillagerTraderEdit extends MerchantScreen {
         int lx = this.leftPos - 100;
         int ly = this.topPos + 10;
 
-        this.btnAdd = this.addRenderableWidget(Button.builder(
+        this.btnAdd = this.addRenderableWidget(PressButton.builder(
             Component.translatable("cnpcplus.villagertrader.add"), b -> onAddTrade())
             .bounds(lx, ly, 95, 20).build());
 
-        this.btnDelete = this.addRenderableWidget(Button.builder(
+        this.btnDelete = this.addRenderableWidget(PressButton.builder(
             Component.translatable("cnpcplus.villagertrader.delete"), b -> onDeleteTrade())
             .bounds(lx, ly + 25, 95, 20).build());
 
-        this.btnLimit = this.addRenderableWidget(Button.builder(
+        this.btnLimit = this.addRenderableWidget(PressButton.builder(
             Component.translatable("cnpcplus.villagertrader.limit.off"), b -> onToggleLimit())
             .bounds(lx, ly + 50, 95, 20).build());
 
         // 仅名字检查：mod 物品 NBT 每次变化时，匹配只校验物品 id + 展示名（忽略 NBT）
-        this.btnNameOnly = this.addRenderableWidget(Button.builder(
+        this.btnNameOnly = this.addRenderableWidget(PressButton.builder(
             Component.translatable("cnpcplus.trader.nameonly.off"), b -> onToggleNameOnly())
             .bounds(lx, ly + 95, 95, 20).build());
 

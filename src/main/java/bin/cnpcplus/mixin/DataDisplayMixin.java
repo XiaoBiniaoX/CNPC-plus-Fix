@@ -2,6 +2,7 @@ package bin.cnpcplus.mixin;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import noppes.npcs.api.entity.IPlayer;
 import noppes.npcs.entity.EntityNPCInterface;
 import noppes.npcs.entity.data.DataDisplay;
@@ -9,6 +10,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Constant;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -17,6 +21,18 @@ public class DataDisplayMixin {
 
     @Shadow(remap = false)
     EntityNPCInterface npc;
+
+    @ModifyConstant(method = "<init>", constant = @Constant(stringValue = "Noppes"), remap = false, require = 1)
+    private String cnpcplus$unnamedUntilSynced(String original) {
+        return "";
+    }
+
+    @Redirect(method = "<init>", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/util/RandomSource;nextInt(I)I"), remap = false, require = 1)
+    private int cnpcplus$skipRandomCreator(RandomSource random, int bound) {
+        // Skip the entire DataPeople name/title/skin branch, including future creator entries.
+        return 1;
+    }
 
     @Inject(method = "readToNBT", at = @At("HEAD"), remap = false)
     private void cnpcplus$stripEfModelWhenDead(CompoundTag nbttagcompound, CallbackInfo ci) {

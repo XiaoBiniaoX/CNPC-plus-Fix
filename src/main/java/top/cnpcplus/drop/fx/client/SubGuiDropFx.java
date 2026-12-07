@@ -262,7 +262,7 @@ public class SubGuiDropFx extends GuiBasic implements ITextfieldListener {
         this.addTextField(field(FIELD_OZ, 0, 0, 70));
 
         // 内陷/外扩切换钮（参数行13 右侧，跟随滚动）
-        this.insetButton = Button.builder(
+        this.insetButton = top.cnpcplus.client.gui.PressButton.builder(
                         Component.translatable(this.currentInsetLabelKey()), b -> {
                             ShapePreset s = this.currentShape();
                             if (s == null) return;
@@ -273,28 +273,28 @@ public class SubGuiDropFx extends GuiBasic implements ITextfieldListener {
                 .bounds(0, 0, 54, 18).build();
         this.addRenderableWidget(this.insetButton);
         // 行13 前后切换（画廊替代 ShapeList 后编辑旧预设的入口；< 循环上一个/> 循环下一个）
-        this.prevShapeBtn = Button.builder(Component.literal("<"), b -> this.cycleShape(-1))
+        this.prevShapeBtn = top.cnpcplus.client.gui.PressButton.builder(Component.literal("<"), b -> this.cycleShape(-1))
                 .bounds(0, 0, 12, 18).build();
-        this.nextShapeBtn = Button.builder(Component.literal(">"), b -> this.cycleShape(1))
+        this.nextShapeBtn = top.cnpcplus.client.gui.PressButton.builder(Component.literal(">"), b -> this.cycleShape(1))
                 .bounds(0, 0, 12, 18).build();
         this.addRenderableWidget(this.prevShapeBtn);
         this.addRenderableWidget(this.nextShapeBtn);
 
         // 底部按钮行（右下参数板内底部；233d-UI7 宽度 400 后压缩间距）
-        this.addRenderableWidget(Button.builder(Component.translatable("gui.done"),
+        this.addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(Component.translatable("gui.done"),
                         b -> this.close())
                 .bounds(gl + 206, gt + 218, 40, 20).build());
-        this.addRenderableWidget(Button.builder(Component.translatable("gui.cancel"),
+        this.addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(Component.translatable("gui.cancel"),
                         b -> { this.cancelled = true; this.close(); })
                 .bounds(gl + 250, gt + 218, 40, 20).build());
-        this.addRenderableWidget(Button.builder(
+        this.addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(
                         Component.translatable("cnpcplus.dropfx.delshape"), b -> this.deleteShape())
                 .bounds(gl + 294, gt + 218, 48, 20).build());
-        this.addRenderableWidget(Button.builder(
+        this.addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(
                         Component.translatable("cnpcplus.dropfx.delparticle"), b -> this.deleteParticle())
                 .bounds(gl + 346, gt + 218, 52, 20).build());
         if (this.followSink != null) {
-            this.addRenderableWidget(Button.builder(this.followLabel(), b -> {
+            this.addRenderableWidget(top.cnpcplus.client.gui.PressButton.builder(this.followLabel(), b -> {
                 this.followProjectile = !this.followProjectile;
                 b.setMessage(this.followLabel());
             }).bounds(gl + 6, gt + 218, 192, 20).build());

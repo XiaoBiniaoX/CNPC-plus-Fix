@@ -23,6 +23,10 @@ public class CnpcPlusClient {
     public static void questTriggerTab(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
         if (event.getTab() == noppes.npcs.CustomTabs.CNPCS.get())
             event.accept(top.cnpcplus.questtrigger.ModRegistry.QUEST_TRIGGER_ITEM.get());
+        if (event.getTab() == noppes.npcs.CustomTabs.CNPCS.get()) {
+            event.accept(top.cnpcplus.questtrigger.ModRegistry.QUEST_WAND.get());
+            event.accept(top.cnpcplus.questtrigger.ModRegistry.FACTION_WAND.get());
+        }
     }
 
     public CnpcPlusClient(ModContainer container) {
@@ -33,11 +37,23 @@ public class CnpcPlusClient {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(top.cnpcplus.wand.client.WandPathOverlay::render);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(top.cnpcplus.questtrigger.client.QuestTriggerOverlay::onRenderLevelStage);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(CnpcPlusClient::clearRecipeLists);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) -> top.cnpcplus.client.gui.ButtonFeedback.tick());
     }
 
     private static void clearRecipeLists(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         bin.cnpcplus.smelting.SmeltingClientData.set(java.util.List.of(), -1);
         top.cnpcplus.station.StationRecipes.CLIENT.clear();
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void restoreTraderScale(net.neoforged.neoforge.client.event.ScreenEvent.Closing event) {
+        if (event.getScreen() instanceof noppes.npcs.shared.client.gui.components.GuiBasicContainer<?> gui
+                && bin.cnpcplus.trader.TraderGrid.role(gui.getMenu()) != null) {
+            var minecraft = net.minecraft.client.Minecraft.getInstance();
+            var window = minecraft.getWindow();
+            window.setGuiScale(window.calculateScale(minecraft.options.guiScale().get(), minecraft.isEnforceUnicode()));
+        }
     }
 
     @net.neoforged.bus.api.SubscribeEvent

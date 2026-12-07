@@ -67,11 +67,18 @@ public final class NpcDataExternalStore {
         "resistances", "CNPCPlusResistancesId", "CNPCPlusResistancesState",
         "Resistances"::equals, tag -> tag.contains("Resistances", Tag.TAG_COMPOUND)
     );
+    public static final NpcDataExternalStore TRADER = new NpcDataExternalStore(
+        "trader", "CNPCPlusTraderId", "CNPCPlusTraderState",
+        key -> java.util.Set.of("TraderCurrency", "TraderSold", "TraderPages", "PageTitles", "FullPages", "TraderPage").contains(key),
+        tag -> tag.contains("TraderCurrency", Tag.TAG_COMPOUND)
+            || tag.contains("TraderSold", Tag.TAG_COMPOUND)
+            || !tag.getList("TraderPages", Tag.TAG_COMPOUND).isEmpty()
+    );
 
     private static final int VERIFIED = 2;
     private static final int CLEANED = 5;
     private static final Logger LOGGER = LoggerFactory.getLogger("cnpcplus");
-    private static final List<NpcDataExternalStore> BUILTINS = List.of(SPAWNER, INVENTORY, SCRIPTS, ADVANCED, MODEL, RESISTANCES);
+    private static final List<NpcDataExternalStore> BUILTINS = List.of(SPAWNER, INVENTORY, SCRIPTS, ADVANCED, MODEL, RESISTANCES, TRADER);
     private static final Map<ResourceLocation, NpcDataExternalStore> ADDONS = new LinkedHashMap<>();
 
     private final String logTag;

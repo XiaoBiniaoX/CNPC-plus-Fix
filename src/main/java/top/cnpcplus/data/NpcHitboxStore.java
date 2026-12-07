@@ -105,7 +105,8 @@ public final class NpcHitboxStore {
         state.active = base;
         state.activePose = pose;
         try {
-            for (Modifier modifier : modifiers) {
+            // Explicitly disabled hitboxes must not be restored by a model addon.
+            for (Modifier modifier : npc.display != null && npc.display.getHitboxState() == 1 ? List.<Modifier>of() : modifiers) {
                 var next = modifier.callback.modify(npc, pose, base.size, base.shape.dimensions());
                 if (next != null) result = next;
             }
@@ -127,6 +128,10 @@ public final class NpcHitboxStore {
     }
 
     private static Base base(EntityNPCInterface npc, EntityDimensions nativeSize) {
+        // Some CNPC entity models return their dimensions before checking the outer NPC's display.
+        if (npc.display != null && npc.display.getHitboxState() == 1) {
+            nativeSize = EntityDimensions.scalable(1.0E-5F, nativeSize.height());
+        }
         Settings settings = get(npc.display);
         if (npc.display == null || npc.display.getHitboxState() == 1 || nativeSize.width() <= 1.0E-5F
                 || settings.length == 0 && settings.width == 0 && settings.height == 0) {
