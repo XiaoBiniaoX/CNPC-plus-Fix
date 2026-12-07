@@ -1,6 +1,9 @@
 package bin.cnpcplus.mixin.trader;
 
 import bin.cnpcplus.trader.SlotNpcTraderDisplay;
+import bin.cnpcplus.trader.TraderGrid;
+import noppes.npcs.NpcMiscInventory;
+import noppes.npcs.roles.RoleTrader;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.ClickType;
 import net.minecraft.inventory.Slot;
@@ -8,8 +11,13 @@ import net.minecraft.item.ItemStack;
 import noppes.npcs.containers.ContainerNPCTrader;
 import noppes.npcs.entity.EntityNPCInterface;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Constant;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -50,8 +58,8 @@ import java.util.List;
 @Mixin(value = ContainerNPCTrader.class, remap = false)
 public class MixinContainerNPCTraderLock {
 
-    /** 商品展示槽数量，与原版构造器的 {@code for (int i = 0; i < 18; ++i)} 一致。 */
-    private static final int CNPCPLUS_DISPLAY_SLOTS = 18;
+    @Shadow public RoleTrader role;
+    @Unique private boolean cnpcplus$delivered;
 
     /**
      * 原地替换前 18 个槽，保留坐标与索引。
@@ -66,7 +74,7 @@ public class MixinContainerNPCTraderLock {
         if (slots == null) {
             return;
         }
-        int count = Math.min(CNPCPLUS_DISPLAY_SLOTS, slots.size());
+        int count = Math.min(TraderGrid.count(self.role), slots.size());
         for (int i = 0; i < count; i++) {
             Slot old = slots.get(i);
             if (old == null || old instanceof SlotNpcTraderDisplay) {
@@ -88,8 +96,38 @@ public class MixinContainerNPCTraderLock {
     @Inject(method = "func_184996_a", at = @At("HEAD"), cancellable = true, remap = false, require = 1)
     private void cnpcplus$rejectNonPickup(int slotId, int button, ClickType clickType,
                                           EntityPlayer player, CallbackInfoReturnable<ItemStack> cir) {
-        if (slotId >= 0 && slotId < CNPCPLUS_DISPLAY_SLOTS && clickType != ClickType.PICKUP) {
+        if (slotId < 0 || slotId >= TraderGrid.count(role)) return;
+        if (role.inventorySold.func_70301_a(TraderGrid.trade(role, slotId)).isEmpty()) {
+            cir.setReturnValue(ItemStack.EMPTY);
+            return;
+        }
+        if (clickType == ClickType.QUICK_MOVE) {
+            ContainerNPCTrader self = (ContainerNPCTrader) (Object) this;
+            do {
+                cnpcplus$delivered = false;
+                self.func_184996_a(slotId, 0, ClickType.PICKUP, player);
+            } while (cnpcplus$delivered);
+            cir.setReturnValue(ItemStack.EMPTY);
+        } else if (clickType != ClickType.PICKUP) {
             cir.setReturnValue(ItemStack.EMPTY);
         }
+    }
+
+    @ModifyConstant(method = "func_184996_a", constant = @Constant(intValue = 18, ordinal = 0), require = 1)
+    private int cnpcplus$tradeBoundary(int original) { return TraderGrid.count(role); }
+
+    @Redirect(method = "func_184996_a", at = @At(value = "INVOKE", target = "Lnoppes/npcs/NpcMiscInventory;func_70301_a(I)Lnet/minecraft/item/ItemStack;", ordinal = 0), require = 1)
+    private ItemStack cnpcplus$firstPrice(NpcMiscInventory inventory, int visible) {
+        return inventory.func_70301_a(TraderGrid.firstCurrency(TraderGrid.trade(role, visible)));
+    }
+
+    @Redirect(method = "func_184996_a", at = @At(value = "INVOKE", target = "Lnoppes/npcs/NpcMiscInventory;func_70301_a(I)Lnet/minecraft/item/ItemStack;", ordinal = 1), require = 1)
+    private ItemStack cnpcplus$secondPrice(NpcMiscInventory inventory, int visiblePlus18) {
+        return inventory.func_70301_a(TraderGrid.secondCurrency(TraderGrid.trade(role, visiblePlus18 - 18)));
+    }
+
+    @Inject(method = "givePlayer", at = @At("HEAD"), require = 1)
+    private void cnpcplus$shiftDelivery(ItemStack item, EntityPlayer player, CallbackInfo ci) {
+        cnpcplus$delivered = !item.isEmpty();
     }
 }

@@ -1,6 +1,7 @@
 package bin.cnpcplus.bard;
 
 import bin.cnpcplus.config.CnpcPlusConfig;
+import bin.cnpcplus.bard.client.SoundSelectionPreview;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraftforge.fml.common.Mod;
@@ -131,7 +132,7 @@ public final class BardLoopKeeper {
         if (event.phase != TickEvent.Phase.END) return;
 
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.world == null || mc.player == null) {
+        if (mc.world == null || mc.player == null || SoundSelectionPreview.isOpen()) {
             clear();
             return;
         }

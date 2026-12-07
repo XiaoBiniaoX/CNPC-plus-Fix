@@ -1,9 +1,14 @@
 package bin.cnpcplus.trader.network;
 
 import bin.cnpcplus.trader.TraderPager;
+import bin.cnpcplus.trader.TraderGrid;
+import bin.cnpcplus.trader.client.TraderGridClient;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.inventory.Container;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
@@ -12,29 +17,28 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import noppes.npcs.client.gui.util.GuiContainerNPCInterface;
 import noppes.npcs.roles.RoleTrader;
 
-/**
- * Server -> client page number relay. The client flips pages locally for
- * instant feedback; when the server container is (re)opened it announces
- * the server-side page so label/items never drift (1.21.1: B-page items
- * shown on A, ghost items).
- */
+/** Send page contents and layout before vanilla container slot synchronization. */
 public class PacketTraderPageSync implements IMessage {
-    private int page;
+    private int window;
+    private NBTTagCompound data;
 
     public PacketTraderPageSync() {}
 
-    public PacketTraderPageSync(int page) {
-        this.page = page;
+    public PacketTraderPageSync(Container menu) {
+        window = menu.windowId;
+        data = TraderGrid.role(menu).writeNBT(new NBTTagCompound());
     }
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        page = buf.readInt();
+        window = buf.readInt();
+        data = ByteBufUtils.readTag(buf);
     }
 
     @Override
     public void toBytes(ByteBuf buf) {
-        buf.writeInt(page);
+        buf.writeInt(window);
+        ByteBufUtils.writeTag(buf, data);
     }
 
     public static class Handler implements IMessageHandler<PacketTraderPageSync, IMessage> {
@@ -44,14 +48,7 @@ public class PacketTraderPageSync implements IMessage {
             Minecraft.getMinecraft().addScheduledTask(new Runnable() {
                 @Override
                 public void run() {
-                    GuiScreen screen = Minecraft.getMinecraft().currentScreen;
-                    if (!(screen instanceof GuiContainerNPCInterface)) return;
-                    GuiContainerNPCInterface base = (GuiContainerNPCInterface) screen;
-                    if (base.npc == null || !(base.npc.roleInterface instanceof RoleTrader)) return;
-                    RoleTrader role = (RoleTrader) base.npc.roleInterface;
-                    if (TraderPager.getPage(role) == msg.page) return;
-                    TraderPager.switchPage(role, msg.page);
-                    base.initGui();
+                    TraderGridClient.receive(msg.window, msg.data);
                 }
             });
             return null;

@@ -3,6 +3,7 @@ package bin.cnpcplus.bard.client;
 import bin.cnpcplus.config.CnpcPlusConfig;
 import bin.cnpcplus.shader.ShaderInstance;
 import bin.cnpcplus.shader.client.ClientShaders;
+import com.google.common.primitives.Ints;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -12,6 +13,7 @@ import net.minecraft.util.math.AxisAlignedBB;
 import noppes.npcs.CustomItems;
 import noppes.npcs.client.gui.roles.GuiNpcBard;
 import noppes.npcs.client.gui.util.GuiNPCInterface;
+import noppes.npcs.client.gui.util.GuiNpcTextField;
 import noppes.npcs.entity.EntityNPCInterface;
 import noppes.npcs.roles.JobBard;
 
@@ -43,8 +45,8 @@ public final class BardRangeOverlay {
             int min = bard.minRange, max = bard.maxRange;
             if (screen instanceof GuiNpcBard && ((GuiNpcBard)screen).npc == npc) {
                 GuiNpcBard editor = (GuiNpcBard)screen;
-                if (editor.getTextField(2) != null) min = Math.max(0, Math.min(512, editor.getTextField(2).getInteger()));
-                if (editor.getTextField(3) != null) max = Math.max(0, Math.min(512, editor.getTextField(3).getInteger()));
+                min = range(editor.getTextField(2), min);
+                max = range(editor.getTextField(3), max);
                 max = Math.max(min, max);
             }
             keep.add(npc.getUniqueID());
@@ -61,6 +63,11 @@ public final class BardRangeOverlay {
         }
         INSTANCES.keySet().retainAll(keep);
         return INSTANCES.values();
+    }
+    private static int range(GuiNpcTextField field, int saved) {
+        // While typing, empty / partial / overflowing numbers are not committed values.
+        Integer value = field == null ? null : Ints.tryParse(field.getText());
+        return value == null ? saved : Math.max(2, Math.min(512, value));
     }
     private static boolean wand(ItemStack stack) {
         return !stack.isEmpty() && (stack.getItem() == CustomItems.wand || stack.getItem() == CustomItems.cloner || stack.getItem() == CustomItems.scripter);

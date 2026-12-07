@@ -6,6 +6,9 @@
   "refmap": "refmap.cnpcplus.json",
   "mixins": [],
   "client": [
+    "GuiScreenButtonsAccess",
+    "GuiButtonHoverAccess",
+    "MixinScreenButtonFeedback",
     "MixinBossOverlayRgb",
     "MixinGuiContainerCreativeTabs",
     "ITextFieldCursor",

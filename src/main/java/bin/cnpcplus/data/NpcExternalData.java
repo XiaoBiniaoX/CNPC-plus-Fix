@@ -46,7 +46,7 @@ public final class NpcExternalData {
         // 只有 role==6 的 Companion 才另开 "Companion" 子复合）。
         // 顶层的 "Role" 是个 int（DataAdvanced.role 角色编号），不是复合标签，
         // 所以以前 parent="Role" 让 host() 恒为 null —— 商人 NBT 从来没被分离过。
-        static final Group TRADER = new Group("trader", "CNPCPlusTraderRef", "", new String[]{"TraderMarket", "TraderCurrency", "TraderSold", "TraderIgnoreDamage", "TraderIgnoreNBT"});
+        static final Group TRADER = new Group("trader", "CNPCPlusTraderRef", "", new String[]{"TraderMarket", "TraderCurrency", "TraderSold", "TraderIgnoreDamage", "TraderIgnoreNBT", "TraderPages", "TraderPage", "PageTitles", "FullPages"});
         static final Group ADVANCED = new Group("advanced", "CNPCPlusAdvancedRef", "", new String[]{"NpcLines", "NpcKilledLines", "NpcInteractLines", "NpcAttackLines",
                 "NpcKillLines", "NpcInteractNPCLines", "CNPCPlusMeleeLines", "OrderedLines", "NpcIdleSound", "NpcAngrySound",
                 "NpcHurtSound", "NpcDeathSound", "NpcStepSound", "DisablePitch", "CNPCPlusSoundArrays", "NPCDialogOptions",

@@ -2,6 +2,7 @@ package bin.cnpcplus.mixin.lifecycle;
 
 import bin.cnpcplus.data.NpcHitboxStore;
 import bin.cnpcplus.data.NpcVisibility;
+import bin.cnpcplus.client.gui.GuiChoiceButton;
 import java.util.Collections;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.resources.I18n;
@@ -32,8 +33,11 @@ public abstract class MixinGuiNpcDisplayHitbox extends GuiNPCInterface2 {
         addLabel(new GuiNpcLabel(13, "display.interactable", guiLeft + 171, button.y + 5));
         int y = button.y + 23;
         addLabel(new GuiNpcLabel(430, "cnpcplus.hitbox.shadow", guiLeft + 180, y + 5));
-        for (int i = 0; i <= 4; i++) addButton(new GuiNpcButton(430 + i, guiLeft + 230 + i * 36, y, 34, 20,
-                "cnpcplus.hitbox.shadow." + i, Math.abs(NpcHitboxStore.shadow(npc.display) - i * .25f) > .001f));
+        GuiNpcButton shadow = new GuiNpcButton(430, guiLeft + 230, y, 170, 20,
+                new String[]{"cnpcplus.hitbox.shadow.0", "cnpcplus.hitbox.shadow.1", "cnpcplus.hitbox.shadow.2",
+                        "cnpcplus.hitbox.shadow.3", "cnpcplus.hitbox.shadow.4"}, Math.round(NpcHitboxStore.shadow(npc.display) * 4));
+        addButton(shadow);
+        GuiChoiceButton.replace(this, shadow, 170);
         if (!npc.display.getHasHitbox()) return;
         NpcHitboxStore.Settings box = NpcHitboxStore.get(npc.display);
         float[] values = {box.length, box.width, box.height};
@@ -64,9 +68,10 @@ public abstract class MixinGuiNpcDisplayHitbox extends GuiNPCInterface2 {
             setSubGui(new SubGuiNpcAvailability(NpcVisibility.get(npc.display)));
             ci.cancel(); return;
         }
-        if (button.id >= 430 && button.id <= 434) {
-            GuiNpcTextField.unfocus(); NpcHitboxStore.shadow(npc.display, (button.id - 430) * .25f);
-            for (int i = 0; i <= 4; i++) getButton(430 + i).enabled = button.id != 430 + i;
+        if (button instanceof GuiChoiceButton && ((GuiChoiceButton) button).original() == getButton(430)) {
+            GuiChoiceButton choice = (GuiChoiceButton) button;
+            choice.original().setDisplay(choice.value());
+            GuiNpcTextField.unfocus(); NpcHitboxStore.shadow(npc.display, choice.value() * .25f);
             ci.cancel(); return;
         }
         if (button.id == 13) {

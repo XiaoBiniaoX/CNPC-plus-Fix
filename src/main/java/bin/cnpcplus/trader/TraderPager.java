@@ -4,6 +4,7 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
+import net.minecraft.item.ItemStack;
 import noppes.npcs.NpcMiscInventory;
 import noppes.npcs.roles.RoleTrader;
 
@@ -22,6 +23,7 @@ public class TraderPager {
     private static final Map<RoleTrader, List<NpcMiscInventory>> SOLD = new WeakHashMap<RoleTrader, List<NpcMiscInventory>>();
     private static final Map<RoleTrader, Integer> PAGE = new WeakHashMap<RoleTrader, Integer>();
     private static final Map<RoleTrader, List<String>> TITLES = new WeakHashMap<RoleTrader, List<String>>();
+    private static final Map<RoleTrader, List<int[]>> GRIDS = new WeakHashMap<>();
     private static final Object LOCK = new Object();
 
     private static void ensure(RoleTrader role) {
@@ -29,8 +31,8 @@ public class TraderPager {
             if (CURRENCY.get(role) != null) return;
             List<NpcMiscInventory> c = new ArrayList<NpcMiscInventory>();
             List<NpcMiscInventory> s = new ArrayList<NpcMiscInventory>();
-            NpcMiscInventory c0 = new NpcMiscInventory(36);
-            NpcMiscInventory s0 = new NpcMiscInventory(18);
+            NpcMiscInventory c0 = new NpcMiscInventory(TraderGrid.CURRENCY_SIZE);
+            NpcMiscInventory s0 = new NpcMiscInventory(TraderGrid.SOLD_SIZE);
             copyTo(role.inventoryCurrency, c0);
             copyTo(role.inventorySold, s0);
             c.add(c0);
@@ -41,6 +43,9 @@ public class TraderPager {
             List<String> titles = new ArrayList<String>();
             titles.add("");
             TITLES.put(role, titles);
+            List<int[]> grids = new ArrayList<>();
+            grids.add(new int[]{TraderGrid.BASE_ROWS, TraderGrid.BASE_COLUMNS});
+            GRIDS.put(role, grids);
         }
     }
 
@@ -62,9 +67,46 @@ public class TraderPager {
     }
 
     private static void copyTo(NpcMiscInventory from, NpcMiscInventory to) {
-        int n = Math.min(from.func_70302_i_(), to.func_70302_i_());
-        for (int i = 0; i < n; i++) {
-            to.func_70299_a(i, from.func_70301_a(i));
+        for (int i = 0; i < to.func_70302_i_(); i++) {
+            to.func_70299_a(i, i < from.func_70302_i_() ? from.func_70301_a(i) : ItemStack.EMPTY);
+        }
+    }
+
+    public static int getRows(RoleTrader role) {
+        List<int[]> grids = GRIDS.get(role);
+        return grids == null ? TraderGrid.BASE_ROWS : grids.get(getPage(role))[0];
+    }
+
+    public static int getColumns(RoleTrader role) {
+        List<int[]> grids = GRIDS.get(role);
+        return grids == null ? TraderGrid.BASE_COLUMNS : grids.get(getPage(role))[1];
+    }
+
+    public static boolean resize(RoleTrader role, boolean row, int delta) {
+        ensure(role);
+        int[] grid = GRIDS.get(role).get(getPage(role));
+        int axis = row ? 0 : 1, value = grid[axis] + delta;
+        int min = row ? TraderGrid.BASE_ROWS : TraderGrid.BASE_COLUMNS;
+        int max = row ? TraderGrid.MAX_ROWS : TraderGrid.MAX_COLUMNS;
+        if ((delta != -1 && delta != 1) || value < min || value > max) return false;
+        if (delta < 0 && !TraderGrid.edgeEmpty(role, row)) return false;
+        grid[axis] = value;
+        return true;
+    }
+
+    private static int[] readGrid(NBTTagCompound page) {
+        return new int[]{Math.max(TraderGrid.BASE_ROWS, Math.min(TraderGrid.MAX_ROWS, page.getInteger("Rows"))),
+                Math.max(TraderGrid.BASE_COLUMNS, Math.min(TraderGrid.MAX_COLUMNS, page.getInteger("Columns")))};
+    }
+
+    /** A shared market changes offers; each NPC retains its own page dimensions. */
+    public static void readMarket(RoleTrader role, NBTTagCompound data) {
+        List<int[]> local = GRIDS.get(role);
+        role.readNBT(data);
+        List<int[]> grids = GRIDS.get(role);
+        for (int i = 0; i < grids.size(); i++) {
+            grids.set(i, local != null && i < local.size() ? local.get(i)
+                    : new int[]{TraderGrid.BASE_ROWS, TraderGrid.BASE_COLUMNS});
         }
     }
 
@@ -108,9 +150,10 @@ public class TraderPager {
     public static void addPage(RoleTrader role) {
         ensure(role);
         synchronized (LOCK) {
-            CURRENCY.get(role).add(new NpcMiscInventory(36));
-            SOLD.get(role).add(new NpcMiscInventory(18));
+            CURRENCY.get(role).add(new NpcMiscInventory(TraderGrid.CURRENCY_SIZE));
+            SOLD.get(role).add(new NpcMiscInventory(TraderGrid.SOLD_SIZE));
             TITLES.get(role).add("");
+            GRIDS.get(role).add(new int[]{TraderGrid.BASE_ROWS, TraderGrid.BASE_COLUMNS});
         }
     }
 
@@ -126,6 +169,7 @@ public class TraderPager {
             c.remove(page);
             SOLD.get(role).remove(page);
             TITLES.get(role).remove(page);
+            GRIDS.get(role).remove(page);
             if (getPage(role) > page) {
                 PAGE.put(role, getPage(role) - 1);
             }
@@ -146,12 +190,15 @@ public class TraderPager {
                 }
             }
         }
-        if (c.size() <= 1 && !anyTitle) return null;
+        if (c.size() <= 1 && !anyTitle && getRows(role) == TraderGrid.BASE_ROWS
+                && getColumns(role) == TraderGrid.BASE_COLUMNS) return null;
         NBTTagList pages = new NBTTagList();
         for (int i = 0; i < c.size(); i++) {
             NBTTagCompound p = new NBTTagCompound();
             p.setTag("Tc", c.get(i).getToNBT());
             p.setTag("Ts", SOLD.get(role).get(i).getToNBT());
+            p.setInteger("Rows", GRIDS.get(role).get(i)[0]);
+            p.setInteger("Columns", GRIDS.get(role).get(i)[1]);
             pages.appendTag(p);
         }
         NBTTagCompound tag = new NBTTagCompound();
@@ -173,38 +220,43 @@ public class TraderPager {
             SOLD.remove(role);
             PAGE.remove(role);
             TITLES.remove(role);
+            GRIDS.remove(role);
         }
         NBTTagList pages = compound.getTagList("TraderPages", 10);
         boolean full = compound.getBoolean("FullPages");
         List<NpcMiscInventory> c = new ArrayList<NpcMiscInventory>();
         List<NpcMiscInventory> s = new ArrayList<NpcMiscInventory>();
+        List<int[]> grids = new ArrayList<>();
         if (full && pages.tagCount() > 0) {
             for (int i = 0; i < pages.tagCount(); i++) {
                 NBTTagCompound p = pages.getCompoundTagAt(i);
-                NpcMiscInventory ci = new NpcMiscInventory(36);
-                NpcMiscInventory si = new NpcMiscInventory(18);
+                NpcMiscInventory ci = new NpcMiscInventory(TraderGrid.CURRENCY_SIZE);
+                NpcMiscInventory si = new NpcMiscInventory(TraderGrid.SOLD_SIZE);
                 ci.setFromNBT(p.getCompoundTag("Tc"));
                 si.setFromNBT(p.getCompoundTag("Ts"));
                 c.add(ci);
                 s.add(si);
+                grids.add(readGrid(p));
             }
             copyTo(c.get(0), role.inventoryCurrency);
             copyTo(s.get(0), role.inventorySold);
         } else {
-            NpcMiscInventory c0 = new NpcMiscInventory(36);
-            NpcMiscInventory s0 = new NpcMiscInventory(18);
+            NpcMiscInventory c0 = new NpcMiscInventory(TraderGrid.CURRENCY_SIZE);
+            NpcMiscInventory s0 = new NpcMiscInventory(TraderGrid.SOLD_SIZE);
             copyTo(role.inventoryCurrency, c0);
             copyTo(role.inventorySold, s0);
             c.add(c0);
             s.add(s0);
+            grids.add(readGrid(compound));
             for (int i = 0; i < pages.tagCount(); i++) {
                 NBTTagCompound p = pages.getCompoundTagAt(i);
-                NpcMiscInventory ci = new NpcMiscInventory(36);
-                NpcMiscInventory si = new NpcMiscInventory(18);
+                NpcMiscInventory ci = new NpcMiscInventory(TraderGrid.CURRENCY_SIZE);
+                NpcMiscInventory si = new NpcMiscInventory(TraderGrid.SOLD_SIZE);
                 ci.setFromNBT(p.getCompoundTag("Tc"));
                 si.setFromNBT(p.getCompoundTag("Ts"));
                 c.add(ci);
                 s.add(si);
+                grids.add(readGrid(p));
             }
         }
         List<String> titles = new ArrayList<String>();
@@ -221,6 +273,7 @@ public class TraderPager {
                 titles.add("");
             }
             TITLES.put(role, titles);
+            GRIDS.put(role, grids);
         }
     }
 }

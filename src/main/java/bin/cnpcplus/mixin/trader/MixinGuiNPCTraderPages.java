@@ -3,6 +3,7 @@ package bin.cnpcplus.mixin.trader;
 import bin.cnpcplus.craftingview.network.CraftingViewNetwork;
 import bin.cnpcplus.trader.TraderPager;
 import bin.cnpcplus.trader.network.PacketTraderPage;
+import bin.cnpcplus.trader.client.TraderGridClient;
 import net.minecraft.client.gui.GuiButton;
 import noppes.npcs.client.gui.player.GuiNPCTrader;
 import noppes.npcs.client.gui.util.GuiContainerNPCInterface;
@@ -40,11 +41,11 @@ public class MixinGuiNPCTraderPages {
         RoleTrader role = cnpcplus$role();
         int page = TraderPager.getPage(role);
         int count = TraderPager.getPageCount(role);
-        if (count > 1) {
-            base.addButton(new GuiNpcButton(100, base.field_147003_i + 10, base.field_147009_r + 140, 20, 20, "<"));
-            base.addButton(new GuiNpcButton(101, base.field_147003_i + 195, base.field_147009_r + 140, 20, 20, ">"));
-        }
-        base.addLabel(new GuiNpcLabel(200, (page + 1) + "/" + count, base.field_147003_i + 196, base.field_147009_r - 12));
+        int extraX = (TraderPager.getColumns(role) - 3) * 72;
+        int y = base.field_147009_r + 140 + (TraderPager.getRows(role) - 6) * 21;
+        if (page > 0) base.addButton(new GuiNpcButton(100, base.field_147003_i + 7, y, 20, 20, "<"));
+        if (page + 1 < count) base.addButton(new GuiNpcButton(101, base.field_147003_i + 196 + extraX, y, 20, 20, ">"));
+        base.addLabel(new GuiNpcLabel(200, (page + 1) + "/" + count, base.field_147003_i + 190 + extraX, base.field_147009_r - 12, 0xFFFFFF));
     }
 
     @Inject(method = "func_146284_a", at = @At("HEAD"), cancellable = true, remap = false)
@@ -60,9 +61,7 @@ public class MixinGuiNPCTraderPages {
             ci.cancel();
             return;
         }
-        TraderPager.switchPage(role, target);
-        CraftingViewNetwork.CHANNEL.sendToServer(new PacketTraderPage(target, false));
-        base.initGui();
+        if (!TraderGridClient.waiting(this)) TraderGridClient.send(base, PacketTraderPage.SWITCH, target);
         ci.cancel();
     }
 }

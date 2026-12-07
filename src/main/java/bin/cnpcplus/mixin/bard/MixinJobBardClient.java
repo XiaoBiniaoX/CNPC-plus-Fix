@@ -4,6 +4,7 @@ import bin.cnpcplus.bard.BardLoopKeeper;
 import bin.cnpcplus.bard.BardRangeGuard;
 import bin.cnpcplus.bard.BardLoopStore;
 import bin.cnpcplus.bard.SongListStore;
+import bin.cnpcplus.bard.client.SoundSelectionPreview;
 import bin.cnpcplus.config.CnpcPlusConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.MusicTicker;
@@ -84,6 +85,10 @@ public class MixinJobBardClient {
     private void cnpcplus$bardTick(CallbackInfo ci) {
         JobBard self = (JobBard) (Object) this;
         if (!self.npc.isRemote()) return;
+        if (SoundSelectionPreview.isOpen()) {
+            ci.cancel();
+            return;
+        }
         if (!self.npc.isEntityAlive()) {
             ci.cancel();
             BardLoopKeeper.stop(self);
