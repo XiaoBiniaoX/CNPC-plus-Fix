@@ -25,6 +25,11 @@ public final class PendingNpcUpdateStore {
         PENDING.put(id, new Entry(data.copy(), System.currentTimeMillis()));
     }
 
+    /** A newer update delivered to the live entity supersedes its queued snapshot. */
+    public static void discard(int id) {
+        PENDING.remove(id);
+    }
+
     /** 客户端每 tick 调用：实体出现则补放，超时丢弃。 */
     public static void tick() {
         if (PENDING.isEmpty()) return;

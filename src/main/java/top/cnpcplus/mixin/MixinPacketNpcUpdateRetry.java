@@ -36,6 +36,9 @@ public abstract class MixinPacketNpcUpdateRetry {
         if (!(entity instanceof EntityNPCInterface)) {
             PendingNpcUpdateStore.store(this.id, this.data);
             ci.cancel();
+        } else {
+            // Do not replay an older hidden-state snapshot after a fresh show update.
+            PendingNpcUpdateStore.discard(this.id);
         }
     }
 }
