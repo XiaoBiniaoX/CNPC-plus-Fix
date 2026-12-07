@@ -41,9 +41,11 @@ public final class PlayerDataStore {
         UUID id = player.getUUID();
         PlayerData data = BY_UUID.get(id);
         if (data != null) {
-            // 同一玩家换了实体实例（重生/换维度）时同步引用，数据本身不重读。
+            // 重生/换维度会替换 Player 实例，脚本数据也必须指向新实体。
             if (data.player != player) {
                 data.player = player;
+                if (data.scriptData != null)
+                    ((PlayerScriptOwnerAccess) data.scriptData).cnpcplus$setPlayer(player);
             }
             return data;
         }
