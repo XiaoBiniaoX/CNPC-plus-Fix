@@ -1,5 +1,9 @@
 package top.cnpcplus.mixin;
 
+import net.minecraft.server.level.ServerLevel;
+import noppes.npcs.CustomItems;
+import noppes.npcs.CustomNpcs;
+import noppes.npcs.controllers.VisibilityController;
 import noppes.npcs.entity.EntityNPCInterface;
 import noppes.npcs.entity.data.DataDisplay;
 import noppes.npcs.util.ValueUtil;
@@ -7,11 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
-/**
- * S9（Low）：补回 setVisible 相等短路。
- * 旧 @Overwrite 去掉了 type != visible 判断，每次调用都置 updateClient。
- * GUI 调用频率低可接受，但短路是零成本正确性优化。
- */
+/** Synchronize script visibility changes, including restoring a client-removed NPC. */
 @Mixin(value = DataDisplay.class, remap = false)
 public class MixinDataDisplayVisibilitySync {
 
@@ -23,7 +23,7 @@ public class MixinDataDisplayVisibilitySync {
 
     /**
      * @author cnpcplus
-     * @reason sync visibility to client + equality short-circuit
+     * @reason synchronize changed visibility without losing the final show notification
      */
     @Overwrite
     public void setVisible(int type) {
@@ -31,6 +31,24 @@ public class MixinDataDisplayVisibilitySync {
         if (corrected != this.visible) {
             this.visible = corrected;
             this.npc.updateClient = true;
+            if (this.npc.level() instanceof ServerLevel level
+                    && level.getEntity(this.npc.getId()) == this.npc) {
+                VisibilityController.instance.trackNpc(this.npc);
+                if (CustomNpcs.EnableInvisibleNpcs && CustomNpcs.InvisibilityAlgorithm == 1) {
+                    double range = this.npc.getType().clientTrackingRange() * 16.0;
+                    for (var player : level.getChunkSource().chunkMap.getPlayers(this.npc.chunkPosition(), false)) {
+                        if (player.distanceToSqr(this.npc) > range * range) continue;
+                        // GBPort's checkIsVisible is gated on algorithm 0, while these
+                        // entity methods use algorithm 1. Apply its native predicate here.
+                        if (!this.npc.display.isVisibleTo(player) && !player.isSpectator()
+                                && player.getMainHandItem().getItem() != CustomItems.wand) {
+                            this.npc.setInvisible(player);
+                        } else {
+                            this.npc.setVisible(player);
+                        }
+                    }
+                }
+            }
         }
     }
 

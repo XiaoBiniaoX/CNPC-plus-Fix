@@ -76,6 +76,7 @@
     "MixinContainerNPCInv",
     "MixinModelDataSharedEquipment",
     "MixinDataDisplayVisibilitySync",
+    "MixinItemSoulstoneFilledStoredData",
     "MixinDataDisplayHitbox",
     "MixinEntityNPCHitboxDimensions",
     "MixinEntityCustomNpcHitboxDimensions",
