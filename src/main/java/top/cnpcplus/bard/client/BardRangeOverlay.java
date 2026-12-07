@@ -46,8 +46,8 @@ public final class BardRangeOverlay {
             int min = bard.minRange, max = bard.maxRange;
             if (screen instanceof GuiNpcBard editor && editor.npc == npc) {
                 // Read current fields without committing partial input to the job or server.
-                if (editor.getTextField(2) != null) min = Mth.clamp(editor.getTextField(2).getInteger(), 0, 512);
-                if (editor.getTextField(3) != null) max = Mth.clamp(editor.getTextField(3).getInteger(), 0, 512);
+                if (editor.getTextField(2) != null) min = Mth.clamp(Mth.getInt(editor.getTextField(2).getValue(), min), 0, 512);
+                if (editor.getTextField(3) != null) max = Mth.clamp(Mth.getInt(editor.getTextField(3).getValue(), max), 0, 512);
                 max = Math.max(min, max); // Match the native editor's save rule.
             }
             keep.add(npc.getUUID());

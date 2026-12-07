@@ -42,7 +42,7 @@ public class MixinJobBardClient {
         JobBard self = (JobBard) (Object) this;
         if (!((JobInterface) self).npc.isClientSide()) return;
         // CNPC keeps ticking the bard job on a corpse; cancel before selection or same-song handoff.
-        if (self.npc.isKilled() || self.npc.isDeadOrDying()) {
+        if (self.npc.isKilled() || self.npc.isDeadOrDying() || BardSoundGuard.isSelectingSound()) {
             ci.cancel();
             return;
         }

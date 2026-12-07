@@ -36,7 +36,7 @@ public final class BardLoopKeeper {
      *         因为 playing 实例已经被换掉了）
      */
     public static boolean tickLoop(MusicController c) {
-        if (c == null || c.playing == null) return false;
+        if (c == null || c.playing == null || BardSoundGuard.isSelectingSound()) return false;
 
         Entity source = c.playingEntity;
         if (!(source instanceof EntityNPCInterface npc)) return false;

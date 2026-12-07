@@ -86,7 +86,9 @@ public final class NpcHitboxStore {
     }
 
     public static EntityDimensions apply(EntityNPCInterface npc, EntityDimensions nativeSize) {
-        if (npc.display == null || npc.display.getHitboxState() == 1) return nativeSize;
+        if (npc.display == null) return nativeSize;
+        // NPC-backed replacement models return before the native host hitbox-state check.
+        if (npc.display.getHitboxState() == 1) return EntityDimensions.scalable(1.0E-5f, nativeSize.height);
         return get(npc.display).dimensions(nativeSize, npc.display.getSize());
     }
 }

@@ -11,7 +11,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import noppes.npcs.client.controllers.MusicController;
+import noppes.npcs.client.gui.select.GuiSoundSelection;
 import noppes.npcs.roles.JobBard;
+import noppes.npcs.shared.client.gui.listeners.IGuiInterface;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +24,14 @@ public final class BardSoundGuard {
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
 
     private BardSoundGuard() {
+    }
+
+    public static boolean isSelectingSound() {
+        var screen = Minecraft.getInstance().screen;
+        while (screen instanceof IGuiInterface gui && gui.getWrapper().subgui != null) {
+            screen = gui.getWrapper().subgui;
+        }
+        return screen instanceof GuiSoundSelection;
     }
 
     public static ResourceLocation parseLocation(String song) {

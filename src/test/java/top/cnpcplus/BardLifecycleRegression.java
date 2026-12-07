@@ -50,6 +50,10 @@ public final class BardLifecycleRegression {
         static int calls;
         public static boolean tickLoop(Controller controller) { calls++; return false; }
     }
+    public static class SoundGuard {
+        static boolean selecting;
+        public static boolean isSelectingSound() { return selecting; }
+    }
     public static class Client {
         static final Client INSTANCE = new Client();
         public Player player = new Player();
@@ -62,6 +66,7 @@ public final class BardLifecycleRegression {
     private static final Map<String, String> TYPES = Map.ofEntries(
             Map.entry(AI, "ReplayBardAi"), Map.entry(GUARD, "ReplayBardGuard"), Map.entry(ENGINE, "ReplayBardEngine"),
             Map.entry("top/cnpcplus/bard/BardLoopKeeper", BASE + "$Loop"),
+            Map.entry("top/cnpcplus/bard/BardSoundGuard", BASE + "$SoundGuard"),
             Map.entry("noppes/npcs/roles/JobBard", BASE + "$Bard"),
             Map.entry("noppes/npcs/roles/JobInterface", BASE + "$Bard"),
             Map.entry("noppes/npcs/entity/EntityNPCInterface", BASE + "$Npc"),
@@ -126,7 +131,8 @@ public final class BardLifecycleRegression {
         Class<?> aiType = loader.load(ai);
         Bard job = (Bard)aiType.getConstructor().newInstance();
         var step = aiType.getDeclaredMethod("cnpcplus$bardAiStep", CallbackInfo.class); step.setAccessible(true);
-        for (int state : new int[]{0, 1, 1, 2, 2, 3, 0}) {
+        for (int state : new int[]{0, 1, 1, 2, 2, 3, 4, 0}) {
+            SoundGuard.selecting = state == 4;
             job.npc.killed = state == 1; job.npc.dead = state == 2; job.npc.removed = state == 3;
             for (int tick = 0; tick < 40; tick++) {
                 var callback = new CallbackInfo("aiStep", true); step.invoke(job, callback);
