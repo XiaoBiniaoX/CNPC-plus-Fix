@@ -7,6 +7,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import noppes.npcs.client.controllers.MusicController;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -33,6 +34,9 @@ public abstract class MixinSoundEngine {
 
     @Shadow(aliases = "m_120327_")
     private float calculateVolume(SoundInstance inst) { return 0.0F; }
+
+    @Shadow(aliases = "m_235257_")
+    private float calculateVolume(float volume, SoundSource source) { return 0.0F; }
 
     @Shadow(aliases = "m_120324_")
     private float calculatePitch(SoundInstance inst) { return 1.0F; }
@@ -111,8 +115,9 @@ public abstract class MixinSoundEngine {
         if (inst != null && MusicController.Instance != null && inst == MusicController.Instance.playing) {
             // 诗人音乐只受「吟游诗人」滑块与主音量控制，不受被保活的 MUSIC/RECORDS 通道影响
             float master = Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.MASTER);
-            return (float) (volume * master * CnpcPlusConfigData.BardVolume.get().doubleValue());
+            return Mth.clamp((float) (volume * master * CnpcPlusConfigData.BardVolume.get().doubleValue()), 0.0F, 1.0F);
         }
-        return volume * Minecraft.getInstance().options.getSoundSourceVolume(source);
+        // Preserve vanilla clamping and MASTER handling for every non-bard sound.
+        return this.calculateVolume(volume, source);
     }
 }
