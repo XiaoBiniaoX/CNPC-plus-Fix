@@ -14,7 +14,13 @@ public class CNPCFixData implements IFixableData {
     public NBTTagCompound fixTagCompound(NBTTagCompound nbtTagCompound) {
         String id = nbtTagCompound.getString("id");
         if (id.equals("customnpcs.CustomNpc")) {
+            // 修改实体ID
             nbtTagCompound.setString("id","customnpcs:customnpc");
+
+            if (nbtTagCompound.getInteger("ModRev") > 15) {
+                //重置数据版本号以激活脚本数据迁移
+                nbtTagCompound.setInteger("ModRev",15);
+            }
         }
 
         return nbtTagCompound;
