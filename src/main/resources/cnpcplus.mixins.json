@@ -152,6 +152,7 @@
     "GuiDialogInteractMixin",
     "LivingEntityRendererMixin",
     "RenderCustomNpcMixin",
+    "MixinRenderCustomNpcSittingYOffset",
     "EpicFightCapabilitiesMixin",
     "recipe.MixinGuiNPCGlobalMainMenuRecipes",
     "recipe.MixinGuiNpcManageRecipesSaveButton",

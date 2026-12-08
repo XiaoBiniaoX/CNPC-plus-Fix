@@ -5,6 +5,7 @@ import noppes.npcs.CustomNpcs;
 import noppes.npcs.controllers.ScriptController;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -76,7 +77,7 @@ public class MixinScriptControllerLoad {
                 loadTree(file, name + "/", ext);
             } else if (name.endsWith(ext) || name.endsWith(ext.toLowerCase(Locale.ROOT))) {
                 try {
-                    String code = readFile(file);
+                    String code = cnpcplus$readGlobalFile(file);
                     if (this.scripts != null) {
                         this.scripts.put(name, code);
                     }
@@ -87,7 +88,8 @@ public class MixinScriptControllerLoad {
         }
     }
 
-    private static String readFile(File file) throws Exception {
+    @Unique
+    private static String cnpcplus$readGlobalFile(File file) throws Exception {
         StringBuilder sb = new StringBuilder();
         try (BufferedReader br = new BufferedReader(
                 new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
