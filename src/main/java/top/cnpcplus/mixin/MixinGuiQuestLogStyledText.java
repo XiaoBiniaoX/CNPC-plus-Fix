@@ -11,7 +11,10 @@ import top.cnpcplus.text.TextStyles;
 import top.cnpcplus.text.client.StyledTextBlock;
 import top.cnpcplus.text.client.PlayerTextPreview;
 import java.util.Vector;
+import java.util.HashMap;
+import java.util.List;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.chat.Component;
 import noppes.npcs.controllers.PlayerQuestController;
 import noppes.npcs.quests.QuestInterface;
 import noppes.npcs.api.handler.data.IQuestObjective;
@@ -29,12 +32,34 @@ import noppes.npcs.quests.QuestItem;
 @Mixin(value = GuiQuestLog.class, remap = false)
 public abstract class MixinGuiQuestLogStyledText extends GuiNPCInterface implements QuestObjectiveScrollAccess {
     @Shadow public Quest selectedQuest;
+    @Shadow public HashMap<String, List<Quest>> activeQuests;
+    @Shadow public Component selectedCategory;
     @Shadow private int maxPages;
+    @Shadow private int currentPage;
+    @Shadow private TextBlockClient textblock;
     @Shadow private Player player;
     @Unique private Quest cnpcplus$objectiveQuest;
     @Unique private QuestObjectiveList cnpcplus$objectiveList;
 
     @Override public QuestObjectiveList cnpcplus$getObjectiveList() { return cnpcplus$objectiveList; }
+
+    @Inject(method = "m_7856_", at = @At("HEAD"), require = 1)
+    private void cnpcplus$refreshActiveQuests(CallbackInfo ci) {
+        activeQuests.clear();
+    }
+
+    @Redirect(method = "m_7856_", at = @At(value = "INVOKE",
+            target = "Ljava/util/List;indexOf(Ljava/lang/Object;)I"), require = 1)
+    private int cnpcplus$selectAvailableCategory(List<String> categories, Object selected) {
+        int index = categories.indexOf(selected);
+        if (index >= 0) return index;
+        selectedCategory = net.minecraft.network.chat.Component.translatable(categories.get(0));
+        selectedQuest = null;
+        textblock = null;
+        currentPage = 0;
+        maxPages = 1;
+        return 0;
+    }
 
     @Inject(method = "m_7856_", at = @At("RETURN"), require = 1)
     private void cnpcplus$initObjectiveList(CallbackInfo ci) {
