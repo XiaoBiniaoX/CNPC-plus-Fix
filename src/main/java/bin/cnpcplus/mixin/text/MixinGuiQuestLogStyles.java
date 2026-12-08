@@ -16,6 +16,9 @@ import noppes.npcs.api.handler.data.IQuestObjective;
 import noppes.npcs.quests.QuestInterface;
 import noppes.npcs.quests.QuestItem;
 import bin.cnpcplus.text.client.PlayerTextPreview;
+import java.util.HashMap;
+import java.util.List;
+import noppes.npcs.client.gui.util.GuiCustomScroll;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -27,12 +30,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = GuiQuestLog.class, remap = false)
 public abstract class MixinGuiQuestLogStyles extends GuiNPCInterface {
     @Shadow public Quest selectedQuest;
+    @Shadow public String selectedCategory;
+    @Shadow public HashMap<String, List<Quest>> activeQuests;
+    @Shadow private HashMap<String, Quest> categoryQuests;
+    @Shadow private GuiCustomScroll scroll;
     @Shadow private EntityPlayer player;
     @Shadow private int currentPage;
     @Shadow private int maxPages;
     @Shadow TextBlockClient textblock;
     @Unique private Quest cnpcplus$objectiveQuest;
     @Unique private QuestObjectiveList cnpcplus$objectiveList;
+
+    @Inject(method = "func_73866_w_", at = @At("HEAD"), require = 1)
+    private void cnpcplus$rebuildActiveQuests(CallbackInfo ci) {
+        activeQuests.clear();
+        categoryQuests.clear();
+    }
+
+    @Inject(method = "func_73866_w_", at = @At(value = "INVOKE",
+            target = "Ljava/util/HashMap;clear()V", ordinal = 0), require = 1)
+    private void cnpcplus$validateSelection(CallbackInfo ci) {
+        List<Quest> quests = activeQuests.get(selectedCategory);
+        if (quests == null) selectedCategory = "";
+        if (quests == null || selectedQuest != null && !quests.contains(selectedQuest)) {
+            selectedQuest = null;
+            textblock = null;
+            currentPage = 0;
+            maxPages = 1;
+            if (scroll != null) scroll.selected = -1;
+        }
+    }
 
     @Inject(method = "func_73866_w_", at = @At(value = "INVOKE",
             target = "Lnoppes/npcs/client/gui/util/GuiNPCInterface;func_73866_w_()V", shift = At.Shift.AFTER), require = 1)

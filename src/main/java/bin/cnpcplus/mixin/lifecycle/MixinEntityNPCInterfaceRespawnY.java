@@ -1,5 +1,6 @@
 package bin.cnpcplus.mixin.lifecycle;
 
+import bin.cnpcplus.common.NpcGroundSupport;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -53,8 +54,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  *
  * <h3>修法</h3>
  * 只 Redirect {@code reset()} 里那一次 {@code getStartYPos()} 调用，
- * 换成一个真正能找到地面的实现：用 {@code getCollisionBoundingBox}
- * （空气会正确返回 {@code NULL_AABB}）向下探，返回其 {@code maxY}。
+ * 换成一个真正能找到地面的实现：用 {@code addCollisionBoxToList}
+ * 收集实际碰撞部件（空气为空），向下探并返回最高部件的 {@code maxY}。
+ * 4.2.2 同步修正栅栏单箱高度只有 1 格、实际碰撞却为 1.5 格导致的重生掉穿。
  *
  * 几个刻意的取舍：
  * <ul>
@@ -102,9 +104,7 @@ public class MixinEntityNPCInterfaceRespawnY {
     /**
      * 从起点向下找第一个**真有碰撞**的方块，返回其顶面高度。
      *
-     * 与原版 {@code calculateStartYPos} 的唯一区别：用
-     * {@code getCollisionBoundingBox} 而不是 {@code getBoundingBox}，
-     * 这样空气才会正确地返回 {@code NULL_AABB} 让循环继续下探。
+     * 与生成落点共用实际碰撞部件查询；空气没有碰撞部件，继续下探。
      *
      * @return 地面顶面 Y；找不到时返回 -1
      */
@@ -120,9 +120,8 @@ public class MixinEntityNPCInterfaceRespawnY {
         BlockPos pos = startPos;
         while (pos.getY() > 0) {
             IBlockState state = world.getBlockState(pos);
-            AxisAlignedBB bb = state.getCollisionBoundingBox(world, pos);
+            AxisAlignedBB bb = NpcGroundSupport.highestCollisionBox(state, npc, pos);
             if (bb != null) {
-                AxisAlignedBB offset = bb.offset(pos);
                 // 照抄原版对游泳 NPC 的语义（反编译 1464-1468）：
                 // 水体不算落脚点，继续往下找真正的底。
                 if (npc.ais.movementType == 2
@@ -131,7 +130,7 @@ public class MixinEntityNPCInterfaceRespawnY {
                     pos = pos.down();
                     continue;
                 }
-                return offset.maxY;
+                return bb.maxY;
             }
             pos = pos.down();
         }

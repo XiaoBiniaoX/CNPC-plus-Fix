@@ -10,6 +10,8 @@ import bin.cnpcplus.smelting.SmeltingBurnTimeHandler;
 import bin.cnpcplus.smelting.SmeltingGuiOpener;
 import bin.cnpcplus.smelting.SmeltingRecipeRegistry;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraft.util.datafix.FixTypes;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
@@ -24,7 +26,7 @@ import org.apache.logging.log4j.Logger;
 public class CnpcPlus {
     public static final String MODID = "cnpcplus";
     public static final String NAME = "CNPCPlus";
-    public static final String VERSION = "4.2.1hotfix3";
+    public static final String VERSION = "4.2.2";
     public static final Logger LOGGER = LogManager.getLogger(MODID);
 
     @Mod.EventHandler
@@ -56,6 +58,8 @@ public class CnpcPlus {
         MinecraftForge.EVENT_BUS.register(bin.cnpcplus.shader.ShaderController.class);
         bin.cnpcplus.script.tools.ScriptEvents.init();
         SmeltingGuiOpener.register();
+        FMLCommonHandler.instance().getDataFixer().init(MODID, 1)
+                .registerFix(FixTypes.ENTITY, new CNPCFixData());
     }
 
     /** Smelting recipes are per save, so the cache must not survive a world change. */

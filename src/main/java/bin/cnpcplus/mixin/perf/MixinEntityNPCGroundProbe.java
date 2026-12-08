@@ -1,9 +1,9 @@
 package bin.cnpcplus.mixin.perf;
 
+import bin.cnpcplus.common.NpcGroundSupport;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.IBlockAccess;
 import noppes.npcs.entity.EntityNPCInterface;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -61,14 +61,16 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * 保留原版 offset 30 的 {@code getBoundingBox}（不动，避免 null），
  * 改为拦 {@code AxisAlignedBB.func_186670_a}：
  * <ul>
- *   <li>自己用 {@code getCollisionBoundingBox} 重新判断这一格**是否真有碰撞**；</li>
+ *   <li>收集 {@code addCollisionBoxToList} 的实际碰撞部件，判断这一格是否真有碰撞；</li>
  *   <li>没有碰撞（空气等）→ 返回 **null**，让 offset 43 的 {@code ifnull} 分支
  *       终于可达，循环继续向下探；</li>
- *   <li>有碰撞 → 返回真实的 {@code 碰撞箱.offset(pos)}，
+ *   <li>有碰撞 → 返回最高碰撞部件的世界坐标箱，
  *       原版取其 {@code maxY} 作为地面高度。</li>
  * </ul>
  * 这样 null 只会出现在原版**已经准备好接住**的那个位置（局部变量 4，
  * 紧接着就是 {@code ifnull}），不会再有解引用。
+ * 4.2.2 改用实际碰撞部件：栅栏的单箱接口只给出 1 格高，实体碰撞却是 1.5 格，
+ * 使用单箱会把新生成的 NPC 放进栅栏内部，随后掉穿。
  *
  * <h3>下探上界</h3>
  * 修好之后循环才真的会向下走，所以要给上界，否则悬空 NPC
@@ -77,7 +79,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  *
  * <h3>与阶段 31 的 MixinEntityNPCInterfaceRespawnY 的关系（已核实）</h3>
  * 阶段 31 修「重生原地跳」时已 Redirect 掉 {@code reset()} 内那次
- * {@code getStartYPos()}，自行用 {@code getCollisionBoundingBox} 找地面 —— 同一根因。
+ * {@code getStartYPos()}，自行找地面；现在两处共用实际碰撞部件查询。
  * 本混入修的是 {@code calculateStartYPos} **本体**，那个 Redirect 在功能上变冗余，
  * 但**刻意保留**：它还负责「找不到地面时退回原值」与「不把 NPC 扔到 y=0」的保底。
  * 两者共存无害，结果一致。
@@ -126,7 +128,7 @@ public class MixinEntityNPCGroundProbe {
     /**
      * 判断这一格是否真有落脚点。
      *
-     * @return 有碰撞则返回 {@code 碰撞箱.offset(pos)}；没有则 **null**
+     * @return 有碰撞则返回最高部件的世界坐标箱；没有则 **null**
      *         （交给原版紧随其后的 {@code ifnull} 分支继续向下探）
      */
     private AxisAlignedBB cnpcplus$probe(AxisAlignedBB renderBox, BlockPos pos) {
@@ -144,11 +146,6 @@ public class MixinEntityNPCGroundProbe {
             return renderBox == null ? null : renderBox.offset(pos);
         }
         IBlockState state = npc.world.getBlockState(pos);
-        // getCollisionBoundingBox 对空气返回 null —— 这才是「有没有落脚点」的正确判据。
-        AxisAlignedBB collision = state.getCollisionBoundingBox((IBlockAccess) npc.world, pos);
-        if (collision == null) {
-            return null;   // 原版 ifnull 分支终于可达，继续向下
-        }
-        return collision.offset(pos);
+        return NpcGroundSupport.highestCollisionBox(state, npc, pos);
     }
 }

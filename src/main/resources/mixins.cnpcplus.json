@@ -88,6 +88,7 @@
     "quest.MixinServerEventsHandler",
     "quest.MixinQuestTypeFactory",
     "quest.MixinPlayerQuestData",
+    "quest.MixinSyncControllerCategories",
     "quest.MixinContainerNpcQuestReward",
     "bard.MixinJobBard",
     "spawner.MixinJobSpawnerSequential",
@@ -187,6 +188,8 @@
     "playerdata.MixinRoleTransporterUnlockSave"
   ],
   "client": [
+    "quest.MixinPacketHandlerClientLogin",
+    "render.MixinRenderNPCSittingOffset",
     "model.MixinGuiPartTransform",
     "model.MixinLayerPartTransform",
     "model.MixinLayerHeadTransform",
