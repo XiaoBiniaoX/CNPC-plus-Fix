@@ -116,6 +116,7 @@
     "transport.MixinRoleTransporterUnlock",
     "entity.MixinEntityNPCInterfaceReset",
     "entity.MixinEntityNPCInterfaceSeenBy",
+    "entity.MixinNpcVisibilityTracking",
     "entity.data.MixinDataDisplayTrackNpc",
     "entity.data.MixinDataDisplayDirtyFlags",
     "packets.MixinPacketNpcVisibleTruePosition",
